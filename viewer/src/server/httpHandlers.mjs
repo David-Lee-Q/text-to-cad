@@ -886,7 +886,11 @@ export function createChatProxyMiddleware({
     let content = "";
     try {
       const payload = await upstream.json();
-      content = String(payload?.choices?.[0]?.message?.content || "").trim();
+      const message = payload?.choices?.[0]?.message || {};
+      content = String(message.content || "").trim();
+      if (!content) {
+        content = String(message.reasoning_content || message.reasoning || "").trim();
+      }
     } catch (error) {
       sendJson(res, 502, { error: errorMessage(error) });
       return;

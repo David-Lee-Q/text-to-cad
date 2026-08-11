@@ -762,6 +762,28 @@ export function buildIntentPrompt({ text, context = {} }) {
   ]
     .filter(Boolean)
     .join("\n");
+  const restrictions = [];
+  if (!fileFormat) {
+    restrictions.push(
+      'No file is open. Only "openFile", "help", and "chat" are valid intents; never return file-editing intents (setDisplayMode, setProjection, hideAll, showAll, hideOthers, setParam, resetParams, resetPose).'
+    );
+  } else {
+    if (fileFormat !== "step") {
+      restrictions.push(
+        `Current file format is "${fileFormat}": "setDisplayMode", "setProjection", "hideAll", "showAll", and "hideOthers" are only available for STEP files. Map such requests to {"intent":"chat"} with a short explanation.`
+      );
+    }
+    if (fileFormat !== "implicit") {
+      restrictions.push(
+        `"setParam" and "resetParams" are only available for Implicit CAD files. Map such requests to {"intent":"chat"} with a short explanation.`
+      );
+    }
+    if (!["urdf", "srdf", "sdf"].includes(fileFormat)) {
+      restrictions.push(
+        `"resetPose" is only available for robot files (URDF/SDF/SRDF). Map such requests to {"intent":"chat"} with a short explanation.`
+      );
+    }
+  }
   return [
     "You are the command router for a CAD model viewer assistant. Map the user's message to exactly ONE intent from the list below, filling params according to its schema. Write the reply text in the same language as the user's message (Simplified Chinese if the user writes Chinese, otherwise English).",
     "",
@@ -792,6 +814,7 @@ export function buildIntentPrompt({ text, context = {} }) {
     "",
     currentContext,
     "",
+    restrictions.length ? [...restrictions, ""].join("\n") : "",
     "Examples:",
     '用户说"把模型颜色改成红色" → {"intent":"setColor","params":{"hex":"0xFF0000","color":"red"},"reply":"颜色已设置为红色。"}',
     '用户说"旋转45度" → {"intent":"rotateModel","params":{"angleDeg":45},"reply":"模型已旋转45度。"}',

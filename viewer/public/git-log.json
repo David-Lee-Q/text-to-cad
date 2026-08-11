@@ -1,5 +1,10 @@
 [
  {
+  "hash": "29a9746",
+  "date": "2026-08-11 18:19:24",
+  "message": "feat(viewer): LLM 意图分类增加文件格式限制，与本地解析行为一致"
+ },
+ {
   "hash": "bf3e0d9",
   "date": "2026-08-11 18:15:43",
   "message": "fix(viewer): LLM 推理模型 content 为空时回退读取 reasoning 字段"

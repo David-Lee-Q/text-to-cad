@@ -334,7 +334,7 @@ import {
   requestImplicitCadExport
 } from "@/workbench/implicitExport";
 
-const DEFAULT_DOCUMENT_TITLE = "COSMO AI CAD";
+const DEFAULT_DOCUMENT_TITLE = "iCAD";
 
 function aiFileFormatLabel(sheetKind) {
   const labels = {

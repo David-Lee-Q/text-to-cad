@@ -1166,14 +1166,13 @@ export default function CadWorkspaceTopBar({
         className="pointer-events-none absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 select-none truncate rounded-full border border-sidebar-border/60 bg-sidebar/90 px-3 py-1 text-xs font-semibold tracking-wide text-sidebar-foreground/90 backdrop-blur-sm md:block"
         aria-hidden="true"
       >
-        COSMO AI CAD
+        iCAD
       </span>
       {navigationAvailable ? (
         <SidebarTrigger
           title={t("toggleCadViewer")}
           aria-label={t("toggleCadViewer")}
-          className="shrink-0"
-        />
+          className="shrink-0"        />
       ) : null}
 
       {breadcrumbAvailable ? (

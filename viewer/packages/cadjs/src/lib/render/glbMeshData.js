@@ -9,6 +9,78 @@ const CAD_EDGE_CLASS_ATTRIBUTE_NAMES = Object.freeze([
 ]);
 const GENERATED_STEP_DEFAULT_BASE_COLOR = Object.freeze([0.72, 0.72, 0.72, 1]);
 const BASE_COLOR_EPSILON = 1e-6;
+const TEXTURE_SAMPLE_MAX_SIZE = 512;
+
+function srgbChannelToLinear(value) {
+  const channel = Math.min(Math.max(Number(value) || 0, 0), 1);
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
+function texturePixelData(texture) {
+  const image = texture?.image;
+  if (!image) {
+    return null;
+  }
+  const sourceWidth = Number(image.width || image.naturalWidth || 0);
+  const sourceHeight = Number(image.height || image.naturalHeight || 0);
+  if (!sourceWidth || !sourceHeight) {
+    return null;
+  }
+  try {
+    const scale = Math.min(1, TEXTURE_SAMPLE_MAX_SIZE / Math.max(sourceWidth, sourceHeight));
+    const width = Math.max(1, Math.round(sourceWidth * scale));
+    const height = Math.max(1, Math.round(sourceHeight * scale));
+    const canvas = typeof OffscreenCanvas !== "undefined"
+      ? new OffscreenCanvas(width, height)
+      : typeof document !== "undefined"
+        ? Object.assign(document.createElement("canvas"), { width, height })
+        : null;
+    const context = canvas?.getContext?.("2d", { willReadFrequently: true });
+    if (!context) {
+      return null;
+    }
+    context.drawImage(image, 0, 0, width, height);
+    return { width, height, data: context.getImageData(0, 0, width, height).data };
+  } catch {
+    return null;
+  }
+}
+
+function wrapTextureCoordinate(value, wrap) {
+  const coordinate = Number(value);
+  if (!Number.isFinite(coordinate)) {
+    return 0;
+  }
+  if (wrap === 1000 || wrap === 1001) {
+    const fraction = coordinate - Math.floor(coordinate);
+    return wrap === 1000 ? fraction : 1 - fraction;
+  }
+  return Math.min(Math.max(coordinate, 0), 1);
+}
+
+function createTextureSampler(texture, pixelCache) {
+  if (!texture?.image) {
+    return null;
+  }
+  if (!pixelCache.has(texture)) {
+    pixelCache.set(texture, texturePixelData(texture));
+  }
+  const pixels = pixelCache.get(texture);
+  if (!pixels) {
+    return null;
+  }
+  const { width, height, data } = pixels;
+  return (u, v) => {
+    const x = Math.min(width - 1, Math.floor(wrapTextureCoordinate(u, texture.wrapS) * width));
+    const y = Math.min(height - 1, Math.floor(wrapTextureCoordinate(v, texture.wrapT) * height));
+    const offset = (y * width + x) * 4;
+    return [
+      srgbChannelToLinear(data[offset] / 255),
+      srgbChannelToLinear(data[offset + 1] / 255),
+      srgbChannelToLinear(data[offset + 2] / 255)
+    ];
+  };
+}
 
 function createBoundsAccumulator() {
   return {
@@ -223,7 +295,11 @@ function inspectGlbPrimitive(
   convertYUpToCad,
   primitiveIndex = 0,
   partIndex = 0,
-  { rawMaterial = null, stepTopology = false } = {}
+  {
+    rawMaterial = null,
+    stepTopology = false,
+    texturePixelCache = new WeakMap()
+  } = {}
 ) {
   const geometry = mesh?.geometry;
   const positions = geometry?.getAttribute?.("position");
@@ -241,6 +317,11 @@ function inspectGlbPrimitive(
   const normalMatrix = matrixWorld ? new THREE.Matrix3().getNormalMatrix(matrixWorld) : null;
   const normals = geometry.getAttribute("normal");
   const surfaceEdgeBarycentric = geometryAttributeByName(geometry, CAD_EDGE_BARYCENTRIC_ATTRIBUTE_NAMES);
+  const textureSampler = material?.map ? createTextureSampler(material.map, texturePixelCache) : null;
+  const textureUvs = textureSampler ? geometry.getAttribute("uv") : null;
+  const sampleSourceColor = textureSampler && textureUvs?.itemSize >= 2
+    ? (sourceIndex) => textureSampler(textureUvs.getX(sourceIndex), textureUvs.getY(sourceIndex))
+    : null;
   const surfaceEdgeClass = geometryAttributeByName(geometry, CAD_EDGE_CLASS_ATTRIBUTE_NAMES);
   const indexAttribute = geometry.getIndex?.();
   const sourceStart = Math.max(0, Math.floor(Number(group?.start || 0)));
@@ -283,7 +364,9 @@ function inspectGlbPrimitive(
     label: label || id,
     color: color?.hex || "",
     opacity: color ? color.opacity : 1,
-    hasSourceColors: Boolean(color),
+    hasSourceColors: Boolean(color) || Boolean(sampleSourceColor),
+    sampleSourceColor,
+    fallbackColor: color?.rgb || null,
     vertexCount,
     triangleCount,
   };
@@ -295,6 +378,7 @@ function writeGlbPrimitive(THREE, descriptor, output, offsets) {
   const normalVector = new THREE.Vector3();
   const vertexOffset = offsets.vertexOffset;
   const triangleOffset = Math.floor(offsets.indexOffset / 3);
+  const sampledColors = new Map();
   let localVertexCount = 0;
 
   for (let localIndex = 0; localIndex < descriptor.triangleVertexCount; localIndex += 3) {
@@ -344,6 +428,22 @@ function writeGlbPrimitive(THREE, descriptor, output, offsets) {
         output.normals[outputComponentIndex + 1] = cadNormal.y;
         output.normals[outputComponentIndex + 2] = cadNormal.z;
       }
+      if (output.colors?.length) {
+        let rgb = sampledColors.get(sourceIndex);
+        if (!rgb) {
+          rgb = descriptor.sampleSourceColor
+            ? descriptor.sampleSourceColor(sourceIndex)
+            : descriptor.fallbackColor;
+          if (!descriptor.sampleSourceColor && Array.isArray(rgb)) {
+            rgb = rgb.map(srgbChannelToLinear);
+          }
+          rgb = rgb || [1, 1, 1];
+          sampledColors.set(sourceIndex, rgb);
+        }
+        output.colors[outputComponentIndex] = rgb[0];
+        output.colors[outputComponentIndex + 1] = rgb[1];
+        output.colors[outputComponentIndex + 2] = rgb[2];
+      }
       if (output.surfaceEdgeBarycentric && descriptor.surfaceEdgeBarycentric?.itemSize === 3 && sourceIndex < descriptor.surfaceEdgeBarycentric.count) {
         output.surfaceEdgeBarycentric[outputComponentIndex] = descriptor.surfaceEdgeBarycentric.getX(sourceIndex);
         output.surfaceEdgeBarycentric[outputComponentIndex + 1] = descriptor.surfaceEdgeBarycentric.getY(sourceIndex);
@@ -391,6 +491,7 @@ function buildMeshDataFromGltf(THREE, gltf) {
   const hasStepTopology = !!gltf?.parser?.json?.extensions?.STEP_topology;
   const convertYUpToCad = !hasStepTopology && !sceneHasCadOccurrenceIds(gltf?.scene) && !rootCorrection;
   const descriptors = [];
+  const texturePixelCache = new WeakMap();
   const colorSet = new Set();
   let totalVertexCount = 0;
   let totalIndexCount = 0;
@@ -418,7 +519,8 @@ function buildMeshDataFromGltf(THREE, gltf) {
         descriptors.length,
         {
           rawMaterial: rawMaterialForGroup(rawMaterials, group),
-          stepTopology: hasStepTopology
+          stepTopology: hasStepTopology,
+          texturePixelCache
         }
       );
       if (!descriptor) {
@@ -434,9 +536,11 @@ function buildMeshDataFromGltf(THREE, gltf) {
     });
     nextPrimitiveIndexByOccurrence.set(occurrenceId, primitiveIndexBase + groups.length);
   });
+  const hasVertexColors = descriptors.some((descriptor) => Boolean(descriptor.sampleSourceColor));
   const vertices = new Float32Array(totalVertexCount * 3);
   const indices = new Uint32Array(totalIndexCount);
   const normals = new Float32Array(totalVertexCount * 3);
+  const colors = new Float32Array(hasVertexColors ? totalVertexCount * 3 : 0);
   const surfaceEdgeBarycentric = hasSurfaceEdgeAttributes
     ? new Float32Array(totalVertexCount * 3)
     : null;
@@ -450,6 +554,7 @@ function buildMeshDataFromGltf(THREE, gltf) {
     normals,
     surfaceEdgeBarycentric,
     surfaceEdgeClass,
+    colors,
     bounds: createBoundsAccumulator(),
   };
   const offsets = {
@@ -459,7 +564,6 @@ function buildMeshDataFromGltf(THREE, gltf) {
   for (const descriptor of descriptors) {
     parts.push(writeGlbPrimitive(THREE, descriptor, output, offsets));
   }
-  const colors = new Float32Array(0);
   return {
     vertices,
     indices,
@@ -470,8 +574,8 @@ function buildMeshDataFromGltf(THREE, gltf) {
     edge_indices: new Uint32Array(0),
     bounds: boundsFromAccumulator(output.bounds),
     parts,
-    has_source_colors: colorSet.size > 0,
-    sourceColor: colorSet.size === 1 ? [...colorSet][0] : "",
+    has_source_colors: hasVertexColors || colorSet.size > 0,
+    sourceColor: !hasVertexColors && colorSet.size === 1 ? [...colorSet][0] : "",
   };
 }
 

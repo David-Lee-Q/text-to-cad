@@ -8,7 +8,8 @@ const MIN_PASSWORD_LENGTH = 6;
 const MAX_PASSWORD_LENGTH = 200;
 const MAX_NAME_LENGTH = 30;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const MCP_KEY_PREFIX = "icad_";
+const MCP_KEY_PREFIX = "sk-";
+const LEGACY_MCP_KEY_PREFIXES = ["icad_"];
 const MCP_KEY_LIMIT = 10;
 const MCP_KEY_TOUCH_INTERVAL_MS = 60 * 1000;
 
@@ -377,7 +378,9 @@ export function createAuthStore({ dataDir, now = () => Date.now() } = {}) {
 
   function authenticateKey(rawKey) {
     const text = String(rawKey || "").trim();
-    if (!text.startsWith(MCP_KEY_PREFIX)) {
+    const hasKnownPrefix = text.startsWith(MCP_KEY_PREFIX)
+      || LEGACY_MCP_KEY_PREFIXES.some((prefix) => text.startsWith(prefix));
+    if (!hasKnownPrefix) {
       return null;
     }
     const digest = hashSecret(text);

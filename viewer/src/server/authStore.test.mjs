@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -54,6 +55,21 @@ test("signed sessions survive verification and reject tampering", () => {
   assert.equal(store.verifySession("v1.bogus.signature"), null);
 });
 
+test("legacy icad_ prefixed keys still authenticate", () => {
+  const store = tempStore();
+  const user = store.register({ name: "Ada", phone: "13800138000", password: "secret123" });
+  const legacyKey = `icad_${"a".repeat(48)}`;
+  store.userRecord(user.id).mcpKeys = [{
+    id: "legacy-key",
+    name: "Legacy",
+    prefix: legacyKey.slice(0, 12),
+    hash: crypto.createHash("sha256").update(legacyKey).digest("hex"),
+    createdAt: new Date().toISOString(),
+    disabled: false,
+  }];
+  assert.equal(store.authenticateKey(legacyKey).id, user.id);
+});
+
 test("legacy keys without an encrypted secret ask for rotation", () => {
   const store = tempStore();
   const user = store.register({ name: "Ada", phone: "13800138000", password: "secret123" });
@@ -72,7 +88,7 @@ test("MCP keys can be created, rotated, disabled and deleted", () => {
   const user = store.register({ name: "Ada", phone: "13800138000", password: "secret123" });
 
   const created = store.createKey(user.id, "CLI");
-  assert.match(created.key, /^icad_[0-9a-f]{48}$/u);
+  assert.match(created.key, /^sk-[0-9a-f]{48}$/u);
   assert.equal(created.record.prefix, created.key.slice(0, 12));
   assert.equal(store.authenticateKey(created.key).id, user.id);
   assert.equal(created.record.canReveal, true);

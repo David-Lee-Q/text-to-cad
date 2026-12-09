@@ -122,10 +122,10 @@ export default function AiAssistantButton({ aiChatOpen = false, onAiChatOpen }) 
         size="icon-sm"
         aria-label={t("aiOpen")}
         title={t("aiOpen")}
-        className="size-7"
+        className="size-8"
         onClick={() => onAiChatOpen?.()}
       >
-        <AiRobotGlyph className="size-4" />
+        <AiRobotGlyph className="size-5" />
       </Button>
       <AiGuideBubble aiChatOpen={aiChatOpen} />
     </div>

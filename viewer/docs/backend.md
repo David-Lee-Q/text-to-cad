@@ -60,7 +60,7 @@ The directory is created on demand. Back it up if MCP keys and accounts must
 survive a redeploy, and never publish it inside `dist/`.
 
 Sessions are self-contained (`v1.<base64url payload>.<hmac>`) with a 7-day TTL,
-so no server-side session table is needed. MCP keys use the `icad_` prefix and
+so no server-side session table is needed. MCP keys use the `sk-` prefix (legacy `icad_` keys stay valid) and
 are compared by SHA-256 hash. The encrypted key copy uses a cipher key derived
 from `session-secret`, so rotating that file makes existing keys unrecoverable
 through the reveal endpoint.

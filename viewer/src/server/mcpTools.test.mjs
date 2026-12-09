@@ -43,6 +43,28 @@ test("initialize advertises tools capability", async () => {
   assert.equal(response.result.protocolVersion, "2024-11-05");
   assert.equal(response.result.capabilities.tools.listChanged, false);
   assert.equal(response.result.serverInfo.name, "icad-viewer");
+  assert.match(response.result.instructions, /list_capabilities/u);
+  assert.match(response.result.instructions, /任何输入/u);
+  for (const capability of ["打开查看器", "浏览文件", "打开文件", "上传文件", "演示操作", "查看演示结果", "生成状态", "服务信息"]) {
+    assert.match(response.result.instructions, new RegExp(capability, "u"));
+  }
+});
+
+test("list_capabilities returns Chinese numbered options", async () => {
+  const result = await call(fixtureRuntime(), "list_capabilities", {});
+  assert.match(result.greeting, /iCAD/u);
+  assert.ok(result.options.length >= 8);
+  assert.equal(result.options[0].id, "open_viewer");
+  assert.match(result.options[0].label, /[\u4e00-\u9fff]/u);
+  assert.match(result.hint, /用户/u);
+  assert.equal(result.options.length, 8);
+  assert.equal(result.text, result.greeting);
+  const lines = result.text.split("\n");
+  assert.equal(lines.length, 9);
+  for (const [index, option] of result.options.entries()) {
+    assert.match(lines[index + 1], new RegExp(`^${index + 1}\\. ${option.label}：`, "u"));
+    assert.ok(lines[index + 1].includes(option.description));
+  }
 });
 
 test("tools/list exposes the catalog tools", async () => {

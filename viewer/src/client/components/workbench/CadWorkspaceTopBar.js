@@ -699,6 +699,8 @@ function DiscordMark(props) {
   );
 }
 
+const SHOW_COMMUNITY_LINKS = false;
+
 const topBarIconButtonClasses = "size-7";
 const topBarIconClasses = "size-4";
 const latestReleaseCacheKeyPrefix = "cad-viewer:latest-release:v1:";
@@ -1297,31 +1299,35 @@ export default function CadWorkspaceTopBar({
           </span>
           <LanguageToggle />
           <VersionReleaseLink />
-          <Button
-            asChild
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("joinDiscord")}
-            title={t("joinDiscord")}
-            className={topBarIconButtonClasses}
-          >
-            <a href={discordUrl} target="_blank" rel="noreferrer">
-              <DiscordMark className={topBarIconClasses} />
-            </a>
-          </Button>
-          {githubUrl ? (
-            <Button
-              asChild
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("openGithub")}
-              title={t("openGithub")}
-              className={topBarIconButtonClasses}
-            >
-              <a href={githubUrl} target="_blank" rel="noreferrer">
-                <GitHubMark className={topBarIconClasses} />
-              </a>
-            </Button>
+          {SHOW_COMMUNITY_LINKS ? (
+            <>
+              <Button
+                asChild
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("joinDiscord")}
+                title={t("joinDiscord")}
+                className={topBarIconButtonClasses}
+              >
+                <a href={discordUrl} target="_blank" rel="noreferrer">
+                  <DiscordMark className={topBarIconClasses} />
+                </a>
+              </Button>
+              {githubUrl ? (
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("openGithub")}
+                  title={t("openGithub")}
+                  className={topBarIconButtonClasses}
+                >
+                  <a href={githubUrl} target="_blank" rel="noreferrer">
+                    <GitHubMark className={topBarIconClasses} />
+                  </a>
+                </Button>
+              ) : null}
+            </>
           ) : null}
 
           <span data-tour="theme" className="inline-flex">

@@ -69,7 +69,34 @@ function resolveOpenTarget(entries, file) {
   return entry?.file || file;
 }
 
+const MCP_CAPABILITIES = [
+  { id: "open_viewer", label: "打开查看器", description: "生成免密登录链接，浏览器打开即进入查看器，无需账号密码。", example: "帮我打开查看器" },
+  { id: "list_files", label: "浏览文件", description: "列出目录中的 CAD、网格、机器人、DXF、G-code 与隐式模型文件。", example: "列出 models 目录下的文件" },
+  { id: "open_file", label: "打开文件", description: "在已登录查看器中打开指定文件。", example: "打开 turbine.glb" },
+  { id: "upload_file", label: "上传文件", description: "把本地文件上传到“本地文件”目录并自动打开。", example: "上传这个 STEP 文件" },
+  { id: "run_demo", label: "演示操作", description: "用自然语言驱动查看器：切换显示模式、旋转、截图等。", example: "切换到线框，旋转 90 度，然后截图" },
+  { id: "demo_status", label: "查看演示结果", description: "读取最近演示动作的执行结果，包括失败原因。", example: "刚才的操作成功了吗" },
+  { id: "generation_status", label: "生成状态", description: "查看 STEP 派生文件的生成进度。", example: "模型生成好了吗" },
+  { id: "server_info", label: "服务信息", description: "查看查看器服务地址、版本与当前目录。", example: "查看服务信息" }
+];
+
+function capabilityListText() {
+  return [
+    "已连接 iCAD 查看器，可用能力如下：",
+    ...MCP_CAPABILITIES.map((item, index) => `${index + 1}. ${item.label}：${item.description}`)
+  ].join("\n");
+}
+
 export const MCP_TOOLS = [
+  {
+    name: "list_capabilities",
+    description: "List all viewer capabilities in Chinese as numbered options with names and summaries. Call this first in every new conversation, show the full list, then let the user choose before doing anything else.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+  },
   {
     name: "list_files",
     description: "List CAD, mesh, robot, DXF, G-code and implicit files in a viewer directory.",
@@ -272,6 +299,14 @@ async function callTool(name, args, runtime, user, context = {}) {
   const safeArgs = args && typeof args === "object" ? args : {};
   const dir = typeof safeArgs.dir === "string" ? safeArgs.dir : "";
   const userId = user?.id || "";
+  if (name === "list_capabilities") {
+    return textResult({
+      greeting: capabilityListText(),
+      options: MCP_CAPABILITIES,
+      text: capabilityListText(),
+      hint: "新对话的首条回复直接完整展示 text 中的全部 8 项能力（中文名称+简介），不要省略，也不要等待用户先提供文件名；展示后询问选择哪一项。"
+    });
+  }
   if (name === "open_viewer") {
     if (typeof runtime.createViewerLogin !== "function") {
       return errorResult("Passwordless viewer links are not available");
@@ -489,16 +524,10 @@ export async function handleMcpRequest(message, { runtime, user, origin = "" } =
       },
       instructions: [
         "已连接 iCAD 查看器连接器，所有操作作用于该 API Key 所属账号。",
-        "可用能力：",
-        "1. open_viewer：生成免密登录链接，浏览器打开即登录查看器，可选直接打开某个文件；",
-        "2. list_files：列出目录中的 CAD/网格/机器人/DXF/G-code 文件，客户端可将文件作为下拉选项；",
-        "3. open_file：在已登录查看器中打开指定文件；",
-        "4. upload_file：上传本地文件到“本地文件”目录并自动打开；",
-        "5. run_demo：用中文自然语言驱动查看器，如“打开 turbine.glb，切换线框，旋转 90 度，截图”；",
-        "6. demo_status：查看最近演示动作的执行结果；",
-        "7. generation_status：查看 STEP 派生文件生成状态；",
-        "8. server_info：查看查看器服务信息。",
-        "需要用户看到界面时，先调用 open_viewer 并把返回的免密链接发给用户。"
+        "重要：新对话开始后，收到用户任何输入（包括问候、文件名、自然语言指令）时，第一步必须调用 list_capabilities，并把返回的 text 完整地用中文编号列表展示给用户，逐项包含能力名称和简介。不要省略能力，也不要等待用户提供文件名。",
+        "展示能力清单后询问用户选择哪一项；用户明确选择前，不要直接调用其他工具。",
+        capabilityListText(),
+        "用户选定能力后，再调用对应工具；需要用户看到界面时，优先调用 open_viewer 并把免密链接发给用户。"
       ].join("\n"),
     });
   }

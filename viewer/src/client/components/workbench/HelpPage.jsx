@@ -9,12 +9,12 @@ import { useI18n } from "@/i18n";
 
 const HELP_DOCUMENT = {
   en: {
-    description: "A user guide for COSMO AI CAD, the browser previewer for CAD, G-code, and robot-description files.",
+    description: "A user guide for iCAD, the browser previewer for CAD, G-code, and robot-description files.",
     sections: [
       {
         title: "Quick Start",
         blocks: [
-          { type: "p", text: "COSMO AI CAD previews local CAD, G-code, and robot files directly in the browser. Select a file from the left file browser or the home screen shortcuts to start." }
+          { type: "p", text: "iCAD previews local CAD, G-code, and robot files directly in the browser. Select a file from the left file browser or the home screen shortcuts to start." }
         ],
         subs: [
           {
@@ -31,7 +31,7 @@ const HELP_DOCUMENT = {
                 ]
               },
               { type: "p", text: "A floating toolbar and drawing toolbar overlay the viewport for view navigation and annotations." },
-              { type: "image", src: "/docs/help-screenshots/01-home.png", alt: "COSMO AI CAD home screen with file browser and quick entries" }
+              { type: "image", src: "/docs/help-screenshots/01-home.png", alt: "iCAD home screen with file browser and quick entries" }
             ]
           },
           {
@@ -52,9 +52,68 @@ const HELP_DOCUMENT = {
         ]
       },
       {
+        title: "Accounts and MCP",
+        blocks: [
+          { type: "p", text: "iCAD requires an account. Accounts, sessions, MCP keys and chat history live on this server, so the same credentials work across browsers and devices." }
+        ],
+        subs: [
+          {
+            title: "Sign-in and Registration",
+            blocks: [
+              { type: "p", text: "Register with a display name, an 11-digit mainland China mobile number, a password of at least 6 characters, and the service agreement. An email is optional and can also be used to sign in." },
+              { type: "p", text: "Registration and sign-in set an HttpOnly session cookie that lasts 7 days. Every workspace route requires that session, so opening the app URL directly shows the sign-in page." },
+              { type: "image", src: "/docs/help-screenshots/13-login.png", alt: "iCAD sign-in page with the COSMO and iCAD logos" }
+            ]
+          },
+          {
+            title: "Account Menu",
+            blocks: [
+              { type: "p", text: "The avatar at the right edge of the top bar shows the signed-in user's name and phone. Open it to reach MCP access or to sign out. Signing out clears the session cookie." },
+              { type: "image", src: "/docs/help-screenshots/16-account-menu.png", alt: "Account menu with MCP access and sign out" }
+            ]
+          },
+          {
+            title: "MCP Access",
+            blocks: [
+              { type: "p", text: "Choose MCP access to generate API keys and copy a ready-to-paste client configuration for Claude Desktop, Cursor or any MCP client. Plaintext keys are shown once, so store them safely. Rotate or disable keys at any time; up to 10 active keys are allowed." },
+              { type: "p", text: "The endpoint speaks JSON-RPC 2024-11-05 at /api/mcp and exposes list_files, search_files, file_info, generation_status and server_info. Authenticate with an Authorization: Bearer <key> header or an X-API-Key header." },
+              { type: "image", src: "/docs/help-screenshots/17-mcp-settings.png", alt: "MCP access dialog with endpoint, client configuration and an active API key" }
+            ]
+          }
+        ]
+      },
+      {
+        title: "Guided Tours",
+        blocks: [
+          { type: "p", text: "A spotlit guide appears on first use. Completion is tracked per account, so each new account sees each guide once." }
+        ],
+        subs: [
+          {
+            title: "Home Tour",
+            blocks: [
+              { type: "p", text: "On the home screen the guide highlights the file picker window — file filter, upload, and the file or directory list — then the AI assistant and account menu." },
+              { type: "image", src: "/docs/help-screenshots/14-tour-home.png", alt: "Home spotlight tour highlighting the file picker window" }
+            ]
+          },
+          {
+            title: "Viewer Tour",
+            blocks: [
+              { type: "p", text: "After opening a file, a second guide walks through the floating toolbar (select, display and projection, orbit preview, screenshot), the side panel toggle, and the AI assistant. Use Next or Skip; the guide closes by itself when finished." },
+              { type: "image", src: "/docs/help-screenshots/15-tour-viewer.png", alt: "Viewer spotlight tour highlighting the reference select tool" }
+            ]
+          },
+          {
+            title: "Replaying a Tour",
+            blocks: [
+              { type: "p", text: "To replay the guides, clear site data for this viewer in the browser and sign in again." }
+            ]
+          }
+        ]
+      },
+      {
         title: "3D Viewing",
         blocks: [
-          { type: "p", text: "COSMO AI CAD renders STEP assemblies, mesh models, robot descriptions, DXF drawings, G-code toolpaths, and implicit CAD geometry in a shared 3D viewport." }
+          { type: "p", text: "iCAD renders STEP assemblies, mesh models, robot descriptions, DXF drawings, G-code toolpaths, and implicit CAD geometry in a shared 3D viewport." }
         ],
         subs: [
           {
@@ -263,6 +322,7 @@ const HELP_DOCUMENT = {
         title: "AI Assistant",
         blocks: [
           { type: "p", text: "The Bot button in the top bar opens the AI assistant drawer. Type an exact built-in command to view and edit the current CAD file. Commands must match the built-in list exactly (no fuzzy matching); typing a slash (/) in the input shows the full command table, including the current files and model parameters. Clicking a row sends that command directly; rows with a parameter placeholder fill the input for you to complete. The assistant runs a local intent parser, so commands are handled entirely in your browser." },
+          { type: "p", text: "Conversations are saved per account on the server and reload with the page; other accounts cannot read them. Only completed messages are stored, so the greeting and in-flight replies are not persisted." },
           { type: "image", src: "/docs/help-screenshots/12-ai-chat.png", alt: "AI assistant drawer replying to an open-file command" },
           {
             type: "table",
@@ -319,12 +379,12 @@ const HELP_DOCUMENT = {
     ]
   },
   zh: {
-    description: "COSMO AI CAD 用户指南，面向 CAD、G-code 与机器人描述文件的浏览器预览器。",
+    description: "iCAD 用户指南，面向 CAD、G-code 与机器人描述文件的浏览器预览器。",
     sections: [
       {
         title: "快速入门",
         blocks: [
-          { type: "p", text: "COSMO AI CAD 直接在浏览器中预览本地 CAD、G-code 与机器人描述文件。从左侧文件浏览器或首页快捷入口选择一个文件即可开始。" }
+          { type: "p", text: "iCAD 直接在浏览器中预览本地 CAD、G-code 与机器人描述文件。从左侧文件浏览器或首页快捷入口选择一个文件即可开始。" }
         ],
         subs: [
           {
@@ -341,7 +401,7 @@ const HELP_DOCUMENT = {
                 ]
               },
               { type: "p", text: "悬浮工具栏与绘图工具栏覆盖在视口上，用于视图导航与标注。" },
-              { type: "image", src: "/docs/help-screenshots/01-home.png", alt: "COSMO AI CAD 首页，包含文件浏览器与快捷入口" }
+              { type: "image", src: "/docs/help-screenshots/01-home.png", alt: "iCAD 首页，包含文件浏览器与快捷入口" }
             ]
           },
           {
@@ -362,9 +422,68 @@ const HELP_DOCUMENT = {
         ]
       },
       {
+        title: "账号与 MCP",
+        blocks: [
+          { type: "p", text: "iCAD 需要登录后使用。账号、会话、MCP Key 与聊天记录都保存在本服务器，因此同一账号可在不同浏览器与设备上使用。" }
+        ],
+        subs: [
+          {
+            title: "登录与注册",
+            blocks: [
+              { type: "p", text: "注册需填写显示名称、11 位中国大陆手机号、至少 6 位密码，并勾选服务协议；邮箱为选填项，也可用于登录。" },
+              { type: "p", text: "注册或登录成功后写入有效期 7 天的 HttpOnly 会话 Cookie。所有工作区路由都要求该会话，直接打开应用地址会进入登录页。" },
+              { type: "image", src: "/docs/help-screenshots/13-login.png", alt: "iCAD 登录页，展示卡奥斯与 iCAD 联合标识" }
+            ]
+          },
+          {
+            title: "账号菜单",
+            blocks: [
+              { type: "p", text: "顶部栏右端的头像按钮显示当前用户名称与手机号。点击可进入 MCP 接入或退出登录；退出会清除会话 Cookie。" },
+              { type: "image", src: "/docs/help-screenshots/16-account-menu.png", alt: "账号菜单，包含 MCP 接入与退出登录" }
+            ]
+          },
+          {
+            title: "MCP 接入",
+            blocks: [
+              { type: "p", text: "在 MCP 接入中可生成 API Key，并复制适用于 Claude Desktop、Cursor 或任意 MCP 客户端的配置片段。明文 Key 仅展示一次，请妥善保存；可随时轮换或停用，最多保留 10 个有效 Key。" },
+              { type: "p", text: "接口位于 /api/mcp，使用 JSON-RPC 2024-11-05，提供 list_files、search_files、file_info、generation_status 与 server_info 工具。鉴权使用 Authorization: Bearer <key> 或 X-API-Key 请求头。" },
+              { type: "image", src: "/docs/help-screenshots/17-mcp-settings.png", alt: "MCP 接入弹窗，包含接口地址、客户端配置与已创建的 API Key" }
+            ]
+          }
+        ]
+      },
+      {
+        title: "新手引导",
+        blocks: [
+          { type: "p", text: "首次使用会显示聚光灯式引导。完成状态按账号记录，每个新账号各看到一次。" }
+        ],
+        subs: [
+          {
+            title: "首页引导",
+            blocks: [
+              { type: "p", text: "首页引导依次高亮选择文件窗口（文件筛选、上传、文件或目录列表），以及 AI 助手与账号菜单。" },
+              { type: "image", src: "/docs/help-screenshots/14-tour-home.png", alt: "首页引导高亮选择文件窗口" }
+            ]
+          },
+          {
+            title: "查看器引导",
+            blocks: [
+              { type: "p", text: "打开文件后会显示第二个引导，依次介绍悬浮工具栏（拾取引用、显示与投影、环绕预览、复制截图）、侧边面板开关与 AI 助手。可使用下一步或跳过，完成后自动关闭。" },
+              { type: "image", src: "/docs/help-screenshots/15-tour-viewer.png", alt: "查看器引导高亮引用拾取工具" }
+            ]
+          },
+          {
+            title: "重新播放引导",
+            blocks: [
+              { type: "p", text: "如需重新观看引导，在浏览器中清除本查看器的站点数据后重新登录。" }
+            ]
+          }
+        ]
+      },
+      {
         title: "三维查看",
         blocks: [
-          { type: "p", text: "COSMO AI CAD 在共享的 3D 视口中渲染 STEP 装配体、网格模型、机器人描述文件、DXF 图纸、G-code 刀路与隐式 CAD 几何。" }
+          { type: "p", text: "iCAD 在共享的 3D 视口中渲染 STEP 装配体、网格模型、机器人描述文件、DXF 图纸、G-code 刀路与隐式 CAD 几何。" }
         ],
         subs: [
           {
@@ -573,6 +692,7 @@ const HELP_DOCUMENT = {
         title: "AI 助手",
         blocks: [
           { type: "p", text: "顶部栏的机器人按钮可打开 AI 助手抽屉。输入精确的内置指令即可查看和编辑当前 CAD 文件。指令必须与内置指令一一对应，不支持模糊匹配；在输入框输入斜杠（/）可展开完整指令表格，其中包含当前文件和模型参数。点击某一行可直接发送该指令；带参数占位符的行点击后会填入输入框，等待补充参数。助手使用本地意图解析器，指令完全在浏览器内处理。" },
+          { type: "p", text: "聊天记录按账号保存在服务器，刷新页面后自动恢复，其他账号不可见。仅保存已完成的消息，问候语与等待中的回复不会写入。" },
           { type: "image", src: "/docs/help-screenshots/12-ai-chat.png", alt: "AI 助手抽屉回复打开文件指令" },
           {
             type: "table",

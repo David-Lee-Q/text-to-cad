@@ -60,6 +60,7 @@ export function DisplayProjectionControl({
   open = false,
   onOpenChange,
   triggerClassName,
+  triggerDataTour = "",
   iconClassName = "size-3",
   contentAlign = "start",
   contentSide = "bottom",
@@ -77,6 +78,7 @@ export function DisplayProjectionControl({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
+          data-tour={triggerDataTour || undefined}
           aria-label={label}
           className={triggerClassName}
           onPointerDown={(event) => {

@@ -84,6 +84,7 @@ import {
 import LanguageToggle from "./LanguageToggle";
 import HelpButton from "./HelpButton";
 import AiAssistantButton from "./AiAssistantButton";
+import AccountMenu from "../auth/AccountMenu";
 import { useI18n } from "@/i18n";
 import viewerPackage from "../../../../package.json";
 
@@ -1169,10 +1170,12 @@ export default function CadWorkspaceTopBar({
         iCAD
       </span>
       {navigationAvailable ? (
-        <SidebarTrigger
-          title={t("toggleCadViewer")}
-          aria-label={t("toggleCadViewer")}
-          className="shrink-0"        />
+        <span data-tour="files" className="inline-flex shrink-0">
+          <SidebarTrigger
+            title={t("toggleCadViewer")}
+            aria-label={t("toggleCadViewer")}
+            className="shrink-0"        />
+        </span>
       ) : null}
 
       {breadcrumbAvailable ? (
@@ -1286,8 +1289,12 @@ export default function CadWorkspaceTopBar({
 
       <TooltipProvider delayDuration={250}>
         <div className="flex shrink-0 items-center gap-1.5">
-          <AiAssistantButton aiChatOpen={aiChatOpen} onAiChatOpen={onAiChatOpen} />
-          <HelpButton />
+          <span data-tour="ai" className="inline-flex">
+            <AiAssistantButton aiChatOpen={aiChatOpen} onAiChatOpen={onAiChatOpen} />
+          </span>
+          <span data-tour="help" className="inline-flex">
+            <HelpButton />
+          </span>
           <LanguageToggle />
           <VersionReleaseLink />
           <Button
@@ -1317,6 +1324,7 @@ export default function CadWorkspaceTopBar({
             </Button>
           ) : null}
 
+          <span data-tour="theme" className="inline-flex">
           <ThemePresetDropdown
             themePresets={themePresets}
             themeSettings={themeSettings}
@@ -1332,6 +1340,7 @@ export default function CadWorkspaceTopBar({
             triggerClassName={topBarIconButtonClasses}
             iconClassName={topBarIconClasses}
           />
+          </span>
 
           {showThemeColorModeToggle ? (
             <Button
@@ -1351,6 +1360,7 @@ export default function CadWorkspaceTopBar({
 
           {showFileSheetToggle ? (
             <Button
+              data-tour="viewer-sheet"
               type="button"
               variant="ghost"
               size="icon"
@@ -1364,6 +1374,7 @@ export default function CadWorkspaceTopBar({
               <span className="sr-only">{fileSheetToggleLabel}</span>
             </Button>
           ) : null}
+          <AccountMenu />
         </div>
       </TooltipProvider>
     </header>

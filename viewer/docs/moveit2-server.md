@@ -1,6 +1,6 @@
 # MoveIt2 Server
 
-The MoveIt2 server is an optional CAD Viewer backend module for SRDF IK and
+The MoveIt2 server is an optional iCAD backend module for SRDF IK and
 path-planning controls. It is disabled for normal hosted viewer use and is only
 needed when a user explicitly wants interactive solve or plan-to-pose controls.
 
@@ -44,7 +44,7 @@ The websocket endpoint defaults to:
 ws://127.0.0.1:8765/ws
 ```
 
-CAD Viewer connects to that URL in local dev when MoveIt2 controls are enabled,
+iCAD connects to that URL in local dev when MoveIt2 controls are enabled,
 unless `VIEWER_MOVEIT2_WS_URL` or the browser `?moveit2Ws=` query parameter
 overrides it.
 

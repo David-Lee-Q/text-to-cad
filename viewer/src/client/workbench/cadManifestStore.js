@@ -413,7 +413,11 @@ if (import.meta.hot) {
   });
 }
 
-if (typeof window !== "undefined") {
+export function startCadManifestRefresh() {
+  if (typeof window === "undefined" || refreshLoopStarted) {
+    return;
+  }
+  refreshLoopStarted = true;
   const refreshSilently = () => {
     refreshCadCatalog({ markRefreshing: false }).catch((error) => {
       if (import.meta.env.DEV) {
@@ -430,23 +434,20 @@ if (typeof window !== "undefined") {
   });
   refreshCadGenerationStatus();
 
-  if (!refreshLoopStarted) {
-    refreshLoopStarted = true;
-    window.setInterval(() => {
-      if (document.visibilityState !== "hidden") {
-        refreshSilently();
-      }
-    }, cadCatalogRefreshIntervalMs());
-    window.setInterval(() => {
-      if (document.visibilityState !== "hidden") {
-        refreshCadGenerationStatus();
-      }
-    }, CAD_GENERATION_STATUS_REFRESH_INTERVAL_MS);
-    window.addEventListener("focus", refreshSilently);
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState !== "hidden") {
-        refreshSilently();
-      }
-    });
-  }
+  window.setInterval(() => {
+    if (document.visibilityState !== "hidden") {
+      refreshSilently();
+    }
+  }, cadCatalogRefreshIntervalMs());
+  window.setInterval(() => {
+    if (document.visibilityState !== "hidden") {
+      refreshCadGenerationStatus();
+    }
+  }, CAD_GENERATION_STATUS_REFRESH_INTERVAL_MS);
+  window.addEventListener("focus", refreshSilently);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") {
+      refreshSilently();
+    }
+  });
 }

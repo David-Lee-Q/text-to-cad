@@ -1,6 +1,6 @@
-# CAD Viewer
+# iCAD
 
-CAD Viewer is a browser workbench for inspecting CAD files,
+iCAD is a browser workbench for inspecting CAD files,
 robot-description files, and generated CAD artifacts from a URL-selected local
 directory or hosted catalog. It is built for engineering review loops where you
 need to open a model quickly, understand the source tree, copy stable `#...`
@@ -20,6 +20,13 @@ CAD references, and verify generated assets without leaving the browser.
 - Can regenerate STEP GLB/topology artifacts when the CAD Python runtime is
   available.
 - Provides optional MoveIt2 websocket controls for SRDF IK and planning.
+- Requires an account: phone-number registration, scrypt password hashing,
+  HttpOnly session cookie, and per-user MCP API keys.
+- Ships a first-run spotlight tour that highlights the file browser, AI
+  assistant, help entry, theme switcher, and account menu.
+- Exposes an MCP server at `/api/mcp` (JSON-RPC 2024-11-05) with catalog and
+  status tools, plus an in-app settings dialog for key management and client
+  configuration snippets.
 
 ## Quick Start
 
@@ -147,6 +154,9 @@ Important environment variables:
 - `VIEWER_CAD_PYTHONPATH` / `CAD_PYTHONPATH`: optional Python source path for
   the `cadpy` package.
 - `VIEWER_SERVER_REGISTRY`: optional local server registry JSON path.
+- `VIEWER_AUTH_DATA_DIR`: directory for `users.json` and the session secret.
+  Defaults to `<viewer app root>/.icad-data`. Keep it on persistent storage and
+  out of the published `dist/` bundle.
 - `VIEWER_GIT`: optional launcher-provided git identity, exposed as `git` by
   `/__cad/server` and used by `npm run agent:start` to avoid reusing viewers
   from other git worktrees or branches. Ordinary users should not need to set it
@@ -188,6 +198,44 @@ path prefix for model catalog uploads.
 
 Production builds contain the frontend and initial catalog module only. CAD
 assets are served by a backend and are not copied into `dist/`.
+
+## Accounts and MCP Access
+
+The viewer serves its own authentication API; both the app and `/api/mcp`
+require a signed-in session. Accounts and MCP keys are stored in
+`VIEWER_AUTH_DATA_DIR` (`users.json`, mode 600), and sessions are signed with
+`<VIEWER_AUTH_DATA_DIR>/session-secret`.
+
+Auth endpoints:
+
+- `POST /api/auth/register`: name, 11-digit mainland China mobile number,
+  password (6+ chars), optional email, `agreement: true`.
+- `POST /api/auth/login` and `POST /api/auth/logout`.
+- `GET /api/auth/me`: current user; returns 401 when unauthenticated.
+
+Chat history endpoints (session required, isolated by account):
+
+- `GET /api/chat/messages`: stored conversation for the signed-in user.
+- `PUT /api/chat/messages`: replace the stored conversation (last 200 messages).
+- `DELETE /api/chat/messages`: clear the stored conversation.
+
+Successful register/login responses set an HttpOnly, SameSite=Lax
+`icad_session` cookie valid for 7 days. All `/__cad/*` routes return 401 without
+that cookie.
+
+MCP endpoints:
+
+- `GET /api/mcp/config`: server metadata, tool list, and per-user keys.
+- `POST /api/mcp`: MCP JSON-RPC (`initialize`, `ping`, `tools/list`,
+  `tools/call`) authenticated by `Authorization: Bearer icad_...` or
+  `X-API-Key`.
+- `POST /api/mcp/keys`, `POST /api/mcp/keys/:id/rotate`,
+  `POST /api/mcp/keys/:id/disable`: manage up to 10 active keys. Plaintext keys
+  are returned only at creation or rotation time; only their SHA-256 hashes are
+  stored.
+
+Tools exposed over MCP: `list_files`, `search_files`, `file_info`,
+`generation_status`, and `server_info`.
 
 ## Reference Docs
 

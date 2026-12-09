@@ -5,7 +5,9 @@ import HelpPage from "./components/workbench/HelpPage";
 import faviconUrl from "./assets/favicon.ico";
 import "./styles/globals.css";
 import { I18nProvider } from "./i18n";
-import { getCadManifestSnapshot, subscribeCadManifest } from "./workbench/cadManifestStore.js";
+import { AuthProvider, useAuth } from "./auth/AuthProvider";
+import AuthPage from "./components/auth/AuthPage";
+import { getCadManifestSnapshot, startCadManifestRefresh, subscribeCadManifest } from "./workbench/cadManifestStore.js";
 
 const ROOT_ID = "root";
 const ROOT_CACHE_KEY = "__cadViewerRoot";
@@ -31,7 +33,7 @@ function bootstrap() {
     throw new Error(`Missing #${ROOT_ID} mount point.`);
   }
   ensureFavicon();
-  document.title = "COSMO AI CAD";
+  document.title = "iCAD丨智能化、参数化 CAD 工作台";
   const cachedRoot = globalThis[ROOT_CACHE_KEY];
   const root = cachedRoot?.element === rootElement && cachedRoot?.root
     ? cachedRoot.root
@@ -43,14 +45,29 @@ function bootstrap() {
   root.render(
     <StrictMode>
       <I18nProvider>
-        <AppRoot />
+        <AuthProvider>
+          <AppRoot />
+        </AuthProvider>
       </I18nProvider>
     </StrictMode>,
   );
 }
 
+function BootSplash() {
+  return (
+    <div className="flex min-h-svh items-center justify-center bg-[#050b1a] text-white">
+      <div className="flex flex-col items-center gap-4">
+        <img src="/icad-logo.svg" alt="" className="size-12 rounded-2xl shadow-lg shadow-black/40" />
+        <span className="text-sm font-medium tracking-[0.2em] text-white/60">iCAD</span>
+        <span className="size-5 animate-spin rounded-full border-2 border-white/20 border-t-white/80" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+
 function AppRoot() {
   const [route, setRoute] = useState(() => window.location.hash || "");
+  const { user, loading } = useAuth();
   const { manifest, generationStatus, revision, catalogHydrated, catalogRefreshing, catalogError, activeDir } = useSyncExternalStore(
     subscribeCadManifest,
     getCadManifestSnapshot,
@@ -62,6 +79,20 @@ function AppRoot() {
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      startCadManifestRefresh();
+    }
+  }, [user]);
+
+  if (loading) {
+    return <BootSplash />;
+  }
+
+  if (!user) {
+    return <AuthPage />;
+  }
 
   if (route.startsWith("#/help")) {
     return (
@@ -75,6 +106,7 @@ function AppRoot() {
 
   return (
     <CadWorkspace
+      key={user.id}
       manifestRevision={revision}
       manifestEntries={manifest.entries}
       generationStatus={generationStatus}

@@ -5,6 +5,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createLocalAssetBackend } from "./localAssetBackend.mjs";
+import { createAuthStore } from "./authStore.mjs";
+import { createChatStore } from "./chatStore.mjs";
+import { createAuthApiMiddleware } from "./authApi.mjs";
+import { createMcpToolRuntime, PROTOCOL_VERSION } from "./mcpTools.mjs";
 import {
   buildHostedViewerServerInfo,
 } from "./vercelApi.mjs";
@@ -80,6 +84,9 @@ if (runtime.args.help) {
   process.exit(0);
 }
 const runtimeEnv = runtime.env;
+const authDataDir = path.resolve(
+  String(runtimeEnv.VIEWER_AUTH_DATA_DIR || "").trim() || path.join(viewerAppRoot, ".icad-data"),
+);
 const viewerServerMode = String(runtimeEnv.VIEWER_AGENT_START_MODE || "serve").trim() || "serve";
 const viewerGit = String(runtimeEnv.VIEWER_GIT || "").trim();
 try {
@@ -146,33 +153,46 @@ if (localAssetBackendEnabled) {
   }
 }
 
+function serverInfoFor({ rootDir = "" } = {}) {
+  if (!localAssetBackendEnabled) {
+    return buildHostedViewerServerInfo({ backend, env: runtimeEnv, rootDir: "" });
+  }
+  const infoRootDir = rootDir || "";
+  return buildViewerServerInfo({
+    directoryRoot,
+    rootDir: infoRootDir,
+    port,
+    pid: process.pid,
+    backend: "local-fs",
+    dynamicRoot: true,
+    stepArtifactGenerationAvailable: stepArtifactBackendEnabled,
+    viewerVersion,
+    serverMode: viewerServerMode,
+    git: viewerGit,
+    serverFeatures: localServerFeatures,
+    activeDirectories: activeDirectoryOptions({ rootDir: infoRootDir }),
+  });
+}
+
+const authStore = createAuthStore({ dataDir: authDataDir });
+const chatStore = createChatStore({ dataDir: authDataDir });
+const mcpRuntime = createMcpToolRuntime({ backend, serverInfo: serverInfoFor });
+const authMiddleware = createAuthApiMiddleware({
+  store: authStore,
+  chatStore,
+  mcpRuntime,
+  mcpStatus: { protocolVersion: PROTOCOL_VERSION },
+});
+
 const middlewares = [
+  authMiddleware,
   createChatProxyMiddleware(),
   createHelpDocsMiddleware(),
   createCadViewerApiMiddleware({
     backend,
     enableStepArtifactBackend: stepArtifactBackendEnabled,
     claimDisabledStepArtifactRoute: true,
-    serverInfo: ({ rootDir = "" } = {}) => {
-      if (!localAssetBackendEnabled) {
-        return buildHostedViewerServerInfo({ backend, env: runtimeEnv, rootDir: "" });
-      }
-      const infoRootDir = rootDir || "";
-      return buildViewerServerInfo({
-        directoryRoot,
-        rootDir: infoRootDir,
-        port,
-        pid: process.pid,
-        backend: "local-fs",
-        dynamicRoot: true,
-        stepArtifactGenerationAvailable: stepArtifactBackendEnabled,
-        viewerVersion,
-        serverMode: viewerServerMode,
-        git: viewerGit,
-        serverFeatures: localServerFeatures,
-        activeDirectories: activeDirectoryOptions({ rootDir: infoRootDir }),
-      });
-    },
+    serverInfo: serverInfoFor,
     onCatalogActivated: (resolvedRoot) => {
       trackActiveDirectory(resolvedRoot);
     },

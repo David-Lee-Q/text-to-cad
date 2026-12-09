@@ -22,6 +22,7 @@ import {
   SelectValue
 } from "@/components/ui/select";
 import { cn } from "@/ui/utils";
+import brandLogoUrl from "@/assets/brand-logo.png";
 import { RENDER_FORMAT } from "@/workbench/constants";
 import {
   entrySourceFormat,
@@ -237,14 +238,22 @@ export default function CadWorkspaceHome({
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex min-w-0 flex-col items-center justify-center gap-5 px-4 py-6">
       <div className="pointer-events-auto flex flex-col items-center gap-1.5 text-center">
-        <h1 className="text-3xl font-bold leading-8 tracking-tight text-foreground sm:text-4xl">
-          COSMO AI CAD
+        <h1 className="flex items-center justify-center gap-3 text-3xl font-bold leading-8 tracking-tight text-foreground sm:text-4xl">
+          <img
+            src={brandLogoUrl}
+            alt=""
+            aria-hidden="true"
+            className="h-7 w-auto shrink-0 dark:invert sm:h-8"
+          />
+          <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border sm:h-7" />
+          <span>iCAD</span>
         </h1>
         <p className="text-sm text-muted-foreground">
           {t("homeTagline")}
         </p>
       </div>
       <section
+        data-tour="home-window"
         className="cad-glass-popover pointer-events-auto w-full max-w-2xl overflow-hidden rounded-md border border-sidebar-border text-popover-foreground shadow-xl shadow-black/10"
         aria-label={t("homeAria")}
       >
@@ -259,7 +268,7 @@ export default function CadWorkspaceHome({
                   value={fileFilter}
                   onValueChange={(nextValue) => setFileFilter(nextValue)}
                 >
-                  <SelectTrigger size="sm" className="h-7 min-w-32 !text-xs" aria-label={t("homeFilter")}>
+                  <SelectTrigger data-tour="home-filter" size="sm" className="h-7 min-w-32 !text-xs" aria-label={t("homeFilter")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -274,6 +283,7 @@ export default function CadWorkspaceHome({
               {canManageLocalFiles ? (
                 <div className="flex items-center">
                   <Button
+                    data-tour="home-upload"
                     type="button"
                     variant="outline"
                     size="icon-sm"
@@ -317,6 +327,7 @@ export default function CadWorkspaceHome({
               return (
                 <Button
                   key={option.rootPath || option.dir}
+                  data-tour="home-directory"
                   type="button"
                   variant="ghost"
                   className="group h-auto w-full justify-start rounded-none px-5 py-3 text-left hover:bg-sidebar-accent/80 focus-visible:ring-inset has-[>svg]:px-5 sm:px-6 sm:has-[>svg]:px-6"
@@ -365,6 +376,7 @@ export default function CadWorkspaceHome({
             return (
               <Button
                 key={key}
+                data-tour="home-entry"
                 type="button"
                 variant="ghost"
                 className="group h-auto w-full justify-start rounded-none px-5 py-3 text-left hover:bg-sidebar-accent/80 focus-visible:ring-inset has-[>svg]:px-5 sm:px-6 sm:has-[>svg]:px-6"

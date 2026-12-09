@@ -22,6 +22,8 @@ import CadRenderPane from "./workbench/CadRenderPane";
 import DxfFileSheet from "./workbench/DxfFileSheet";
 import GcodeFileSheet from "./workbench/GcodeFileSheet";
 import FileViewerSidebar from "./workbench/FileViewerSidebar";
+import SpotlightTour from "./onboarding/SpotlightTour";
+import { useAuth } from "@/auth/AuthProvider";
 import {
   DisplaySettingsSection,
   ThemeSettingsSections
@@ -334,7 +336,7 @@ import {
   requestImplicitCadExport
 } from "@/workbench/implicitExport";
 
-const DEFAULT_DOCUMENT_TITLE = "iCAD";
+const DEFAULT_DOCUMENT_TITLE = "iCAD丨智能化、参数化 CAD 工作台";
 
 function aiFileFormatLabel(sheetKind) {
   const labels = {
@@ -1270,6 +1272,27 @@ export default function CadWorkspace({
   const [motionErrorStatus, setMotionErrorStatus] = useState("");
   const [moveit2ServerLive, setMoveIt2ServerLive] = useState(false);
   const [viewerLayoutMode, setViewerLayoutMode] = useState(readViewerLayoutMode);
+  const { user } = useAuth();
+  const tourUserId = user?.id || "guest";
+  const homeTourKey = `icad-tour-home:v1:${tourUserId}`;
+  const viewerTourKey = `icad-tour-viewer:v1:${tourUserId}`;
+
+  useEffect(() => {
+    if (typeof localStorage === "undefined") {
+      return;
+    }
+    try {
+      if (
+        localStorage.getItem("icad-tour-home") === "1"
+        && !localStorage.getItem(homeTourKey)
+      ) {
+        localStorage.setItem(homeTourKey, "1");
+      }
+    } catch {
+      // Ignore storage failures.
+    }
+  }, [homeTourKey]);
+
   const [sidebarOpen, setSidebarOpen] = useState(() => (
     readDirectorySessionState().fileViewerOpen
   ));
@@ -9469,6 +9492,48 @@ export default function CadWorkspace({
           </DialogContent>
         </Dialog>
       </SidebarInset>
+      {!previewMode && (directorySelectionActive || (!selectedEntry && !missingFileRef && !fileParamSelectionPending)) ? (
+        <SpotlightTour
+          key={homeTourKey}
+          storageKey={homeTourKey}
+          waitFor='[data-tour="home-window"]'
+          labels={{
+            aria: t("tourAria"),
+            skip: t("tourSkip"),
+            next: t("tourNext"),
+            done: t("tourDone")
+          }}
+          steps={[
+            { target: "[data-tour=\"home-window\"]", title: t("tourHomeWindowTitle"), description: t("tourHomeWindowDesc") },
+            { target: "[data-tour=\"home-filter\"]", title: t("tourHomeFilterTitle"), description: t("tourHomeFilterDesc") },
+            { target: "[data-tour=\"home-upload\"]", title: t("tourHomeUploadTitle"), description: t("tourHomeUploadDesc") },
+            { target: "[data-tour=\"home-entry\"], [data-tour=\"home-directory\"]", title: t("tourHomeEntryTitle"), description: t("tourHomeEntryDesc") },
+            { target: "[data-tour=\"ai\"]", title: t("tourAiTitle"), description: t("tourAiDesc") },
+            { target: "[data-tour=\"account\"]", title: t("tourAccountTitle"), description: t("tourAccountDesc") }
+          ]}
+        />
+      ) : (
+        <SpotlightTour
+          key={viewerTourKey}
+          storageKey={viewerTourKey}
+          waitFor='[data-tour="viewer-orbit"], [data-tour="viewer-screenshot"]'
+          enabled={!viewerLoading}
+          labels={{
+            aria: t("tourAria"),
+            skip: t("tourSkip"),
+            next: t("tourNext"),
+            done: t("tourDone")
+          }}
+          steps={[
+            { target: "[data-tour=\"viewer-select\"]", title: t("tourViewerSelectTitle"), description: t("tourViewerSelectDesc") },
+            { target: "[data-tour=\"viewer-display\"]", title: t("tourViewerDisplayTitle"), description: t("tourViewerDisplayDesc") },
+            { target: "[data-tour=\"viewer-orbit\"]", title: t("tourViewerOrbitTitle"), description: t("tourViewerOrbitDesc") },
+            { target: "[data-tour=\"viewer-screenshot\"]", title: t("tourViewerScreenshotTitle"), description: t("tourViewerScreenshotDesc") },
+            { target: "[data-tour=\"viewer-sheet\"]", title: t("tourViewerSheetTitle"), description: t("tourViewerSheetDesc") },
+            { target: "[data-tour=\"ai\"]", title: t("tourAiTitle"), description: t("tourAiDesc") }
+          ]}
+        />
+      )}
     </SidebarProvider>
   );
 }

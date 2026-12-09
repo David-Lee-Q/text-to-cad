@@ -1,6 +1,6 @@
 # Backend Storage
 
-CAD Viewer uses a small backend interface so the same React app can run against
+iCAD uses a small backend interface so the same React app can run against
 local files during development and hosted object storage in deployment. Client
 code talks to HTTP routes and catalog URLs; it does not read filesystem paths
 directly.
@@ -41,6 +41,28 @@ production server:
 Writable helpers may write servable CAD assets such as hidden STEP GLBs or run
 local CAD generation.
 
+## Account and Session Store
+
+Authentication state is a separate backend concern from CAD assets. It lives in
+`VIEWER_AUTH_DATA_DIR` (default `<viewer app root>/.icad-data`) and is written by
+`src/server/authStore.mjs`:
+
+- `users.json`: users keyed by phone number, with scrypt password hashes
+  (`scrypt$N$r$p$salt$hash`), optional email, timestamps, and hashed MCP keys
+  (`sha256:<hex>`, name, prefix, timestamps, active flag). Written atomically
+  with mode 600.
+- `session-secret`: 32-byte random secret used to HMAC-sign `icad_session`
+  tokens. Rotating this file invalidates every active session.
+- `chats/<userId>.json`: per-account AI chat transcript (`messages`,
+  `updatedAt`), written atomically with mode 600 and capped at 200 messages.
+
+The directory is created on demand. Back it up if MCP keys and accounts must
+survive a redeploy, and never publish it inside `dist/`.
+
+Sessions are self-contained (`v1.<base64url payload>.<hmac>`) with a 7-day TTL,
+so no server-side session table is needed. MCP keys use the `icad_` prefix and
+are compared by SHA-256 hash.
+
 ## Local Filesystem
 
 `src/server/localAssetBackend.mjs` is the development and local deployment
@@ -60,7 +82,7 @@ startup flag have been removed and now fail at startup.
 
 The local backend serves asset bytes from the active root and writes regenerated
 artifacts back into it. It rejects path traversal and only serves or writes
-supported CAD Viewer asset types.
+supported iCAD asset types.
 
 Local STEP GLB/topology regeneration calls the Python `cadpy` package. The root
 viewer carries a generated, installable copy under `viewer/packages/cadpy`; run

@@ -11,6 +11,11 @@ import {
 import { RENDER_FORMAT } from "@/workbench/constants";
 import { AI_INTENTS, COLOR_KEYWORDS, buildCommandRows, parseAiCommand } from "@/workbench/aiCommands";
 import { useI18n } from "@/i18n";
+import {
+  fetchChatHistory,
+  persistableChatMessages,
+  saveChatHistory
+} from "@/workbench/chatHistory";
 
 function isStepLike(sourceFormat) {
   return sourceFormat === RENDER_FORMAT.STEP;
@@ -306,9 +311,63 @@ export default function AIChatDrawer({
   }]);
   const [input, setInput] = useState("");
   const [activeCommandIndex, setActiveCommandIndex] = useState(0);
+  const [historyReady, setHistoryReady] = useState(false);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
   const activeRowRef = useRef(null);
+  const lastSavedRef = useRef("");
+  const greetingTextRef = useRef(t("aiGreeting"));
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchChatHistory()
+      .then((stored) => {
+        if (cancelled) {
+          return;
+        }
+        const history = (Array.isArray(stored) ? stored : [])
+          .filter((message) => message && message.id !== "greeting");
+        lastSavedRef.current = JSON.stringify(persistableChatMessages(history));
+        if (history.length > 0) {
+          setMessages([
+            { id: "greeting", role: "assistant", kind: "text", text: greetingTextRef.current },
+            ...history.map((message) => ({
+              id: message.id,
+              role: message.role === "assistant" ? "assistant" : "user",
+              kind: message.kind || "text",
+              text: message.text
+            }))
+          ]);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          setHistoryReady(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!historyReady) {
+      return undefined;
+    }
+    const payload = persistableChatMessages(messages);
+    const signature = JSON.stringify(payload);
+    if (signature === lastSavedRef.current) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      lastSavedRef.current = signature;
+      saveChatHistory(payload).catch(() => {
+        lastSavedRef.current = "";
+      });
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [messages, historyReady]);
 
   useEffect(() => {
     if (open) {

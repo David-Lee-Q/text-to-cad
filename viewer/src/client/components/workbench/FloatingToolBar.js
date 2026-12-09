@@ -94,6 +94,7 @@ function DesktopFloatingToolBar({
           {!dxfMode && !implicitMode && !robotMode && !meshOnlyMode ? (
             <>
               <ToolbarButton
+                data-tour="viewer-select"
                 label={selectLabel}
                 active={referenceSelectionDeferred ? false : selectionToolActive}
                 onClick={() => handleSelectTabToolMode("references")}
@@ -104,6 +105,7 @@ function DesktopFloatingToolBar({
               </ToolbarButton>
 
               <ToolbarButton
+                data-tour="viewer-draw"
                 label={t("draw")}
                 active={drawToolActive}
                 onClick={() => handleSelectTabToolMode("draw")}
@@ -115,6 +117,7 @@ function DesktopFloatingToolBar({
 
               {displayControlAvailable ? (
                 <DisplayProjectionControl
+                  triggerDataTour="viewer-display"
                   displayMode={displayMode}
                   onDisplayModeChange={onDisplayModeChange}
                   projection={projection}
@@ -160,6 +163,7 @@ function DesktopFloatingToolBar({
 
           {!dxfMode ? (
             <ToolbarButton
+              data-tour="viewer-orbit"
               label={t("orbit")}
               onClick={handleEnterPreviewMode}
               disabled={viewerLoading || !renderReady}
@@ -169,6 +173,7 @@ function DesktopFloatingToolBar({
           ) : null}
 
           <ToolbarButton
+            data-tour="viewer-screenshot"
             label={t("copyScreenshot")}
             onClick={() => {
               void handleScreenshotCopy();

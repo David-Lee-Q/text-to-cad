@@ -1,6 +1,6 @@
 # Browser Storage
 
-CAD Viewer has four browser persistence tiers. Choose the smallest tier that
+iCAD has five browser persistence tiers. Choose the smallest tier that
 matches the lifetime and sharing behavior the user expects.
 
 This doc covers browser state only. Catalogs, CAD assets, hidden STEP
@@ -24,16 +24,27 @@ in the URL.
 ## localStorage
 
 Use `localStorage` sparingly. It is durable across tabs, browser restarts, and
-unrelated CAD Viewer sessions, so it should only hold global preferences.
+unrelated iCAD sessions, so it should only hold global preferences.
 
 Current intended use:
 
 - `cad-viewer:theme`: global saved-theme library, active theme id, and saved
   appearance settings.
+- `icad-tour-home:v1:<userId>`: home file-picker guide completion marker.
+- `icad-tour-viewer:v1:<userId>`: viewer-controls guide completion marker.
+  Clearing site data makes both tours appear again.
 
 Avoid adding file-specific state to `localStorage`. If the value depends on the
 selected file, the active root directory, a generated asset hash, or a tab
 interaction, it belongs in per-file session state instead.
+
+## Session Cookie
+
+`icad_session` is an HttpOnly, SameSite=Lax cookie set by
+`/api/auth/register` and `/api/auth/login`, valid for 7 days. It carries an
+HMAC-signed session payload and must never be readable from JavaScript. Server
+state lives under `VIEWER_AUTH_DATA_DIR`; see
+[backend.md](./backend.md) for the account store layout.
 
 ## Directory sessionStorage
 

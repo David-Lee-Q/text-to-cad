@@ -56,6 +56,7 @@
   --card-foreground: oklch(0.141 0.005 285.823);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.141 0.005 285.823);
+  --ui-dialog-solid: oklch(0.995 0 0);
   --primary: oklch(0.21 0.006 285.885);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.967 0.001 286.375);
@@ -135,6 +136,7 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.21 0.006 285.885);
   --popover-foreground: oklch(0.985 0 0);
+  --ui-dialog-solid: oklch(0.205 0.006 285.9);
   --primary: oklch(0.92 0.004 286.32);
   --primary-foreground: oklch(0.21 0.006 285.885);
   --secondary: oklch(0.274 0.006 286.033);
@@ -294,6 +296,16 @@
 
   .cad-glass-popover {
     background-color: var(--ui-glass-popover) !important;
+  }
+
+  [data-slot="dialog-content"].cad-glass-popover,
+  [data-slot="alert-dialog-content"].cad-glass-popover {
+    background-color: var(--ui-dialog-solid) !important;
+  }
+
+  :root:not(.dark) [data-slot="dialog-content"] .text-muted-foreground,
+  :root:not(.dark) [data-slot="dialog-content"] [data-slot="dialog-description"] {
+    color: oklch(0.42 0.012 285.9) !important;
   }
 
   .cad-glass-control {

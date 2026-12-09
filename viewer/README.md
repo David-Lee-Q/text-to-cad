@@ -1,283 +1,262 @@
-# iCAD
+<div align="center">
+  <img src="docs/screenshots/01-home.png" alt="iCAD 首页" width="960">
+  <h1>iCAD</h1>
+  <p>面向工程师的浏览器 CAD 工作台，统一查看 STEP、网格、机器人描述与切片文件</p>
+  <p>
+    <img src="https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=white" alt="React">
+    <img src="https://img.shields.io/badge/Vite-7.3-646CFF?logo=vite&logoColor=white" alt="Vite">
+    <img src="https://img.shields.io/badge/Three.js-0.160-000000?logo=three.js" alt="Three.js">
+    <img src="https://img.shields.io/badge/Node.js-22-339933?logo=node.js&logoColor=white" alt="Node.js">
+    <img src="https://img.shields.io/badge/MCP-JSON--RPC-6B46C1" alt="MCP">
+  </p>
+  <p>
+    <a href="#特性">特性</a> ·
+    <a href="#快速开始">快速开始</a> ·
+    <a href="#mcp-接入">MCP 接入</a> ·
+    <a href="#项目截图">项目截图</a>
+  </p>
+</div>
 
-iCAD is a browser workbench for inspecting CAD files,
-robot-description files, and generated CAD artifacts from a URL-selected local
-directory or hosted catalog. It is built for engineering review loops where you
-need to open a model quickly, understand the source tree, copy stable `#...`
-CAD references, and verify generated assets without leaving the browser.
+iCAD 把 CAD 审查中分散的步骤收进一个页面：打开模型、浏览目录、复制稳定的 `#...` 引用、查看机器人状态、让 AI 助手执行操作。后端支持本地文件系统与 Vercel Blob 两种资产来源。
 
-## Features
+## 特性
 
-- Scans a `?dir=` local root directory and mirrors its folder
-  structure in the sidebar.
-- Opens `.step`, `.stp`, `.stl`, `.3mf`, `.glb`, `.gcode`, `.dxf`, `.urdf`,
-  `.srdf`, and `.sdf` entries.
-- Uses hidden STEP GLB/topology sidecars for assembly structure, face/edge
-  picking, copied CAD references, and STEP parameter controls.
-- Previews mesh files, DXF flat patterns, G-code toolpaths, URDF/SDF robots,
-  and SRDF group states in one app shell.
-- Runs against either a local filesystem backend or hosted Vercel Blob storage.
-- Can regenerate STEP GLB/topology artifacts when the CAD Python runtime is
-  available.
-- Provides optional MoveIt2 websocket controls for SRDF IK and planning.
-- Requires an account: phone-number registration, scrypt password hashing,
-  HttpOnly session cookie, and per-user MCP API keys.
-- Ships a first-run spotlight tour that highlights the file browser, AI
-  assistant, help entry, theme switcher, and account menu.
-- Exposes an MCP server at `/api/mcp` (JSON-RPC 2024-11-05) with catalog and
-  status tools, plus an in-app settings dialog for key management and client
-  configuration snippets.
+- 目录即工作区：扫描 `?dir=` 指定的根目录，侧边栏同步目录树，支持本地文件与托管目录。
+- 多格式预览：STEP/STP、STL、3MF、GLB、G-code、DXF、URDF、SRDF、SDF 在同一工作台打开。
+- STEP 结构分析：读取隐藏的 GLB/拓扑 sidecar，支持装配树、面与边拾取、CAD 引用复制和参数调节。
+- GLB 纹理还原：解析 PBR 材质与 `EXT_texture_webp` 贴图，按 UV 采样基础色贴图生成顶点色，金属灰与彩色贴花可正常显示。
+- 机器人工作区：URDF/SDF 关节树、SRDF 规划组，可选 MoveIt2 WebSocket 做 IK 与运动规划。
+- AI 助手与 MCP：内置对话面板；MCP 客户端可远程打开文件、上传文件、执行自然语言演示。
+- 账号与密钥：手机号注册、scrypt 密码哈希、HttpOnly 会话 Cookie；MCP Key 支持查看、复制、轮换与停用。
+- 首次引导：聚光灯分步引导文件浏览器、AI 助手、帮助、主题与账号入口。
 
-## Quick Start
+## 在线体验
 
-Run these commands from this directory:
+- 预览地址：https://code.cosmoplat.cn/api/v1/p/aa759fef-750f-406a-bfa3-8d2adf3b979c/4178
+- 演示账号：首次访问使用 11 位手机号注册，密码至少 6 位。
+- MCP 设置页：登录后访问 `/mcp` 创建或查看 API Key。
+
+预览服务监听 `4178` 端口，根路径 `/` 即工作台首页。
+
+## 技术栈
+
+| 层级 | 技术 |
+| --- | --- |
+| 前端 | React 18.3、Vite 7.3、Tailwind CSS 4、Radix UI、lucide-react |
+| 三维渲染 | Three.js 0.160、Draco 解码器、GLTFLoader |
+| 共享运行时 | `packages/cadjs`（解析、渲染、拓扑、快照）、`packages/implicitjs` |
+| 后端 | Node.js 22、原生 HTTP 服务、Vercel Serverless 适配层 |
+| 数据 | 本地 JSON 持久化、Vercel Blob 托管目录 |
+| 集成 | MCP JSON-RPC 2024-11-05、可选 Python CAD 运行时、MoveIt2 WebSocket |
+
+## 快速开始
+
+安装依赖并构建：
 
 ```bash
 npm install
-npm run test
 npm run build
 ```
 
-For local development, start the dev server and then pass a local directory and
-directory-relative file path in the URL:
+启动生产服务：
+
+```bash
+./start.sh
+```
+
+访问 `http://127.0.0.1:4178/`。默认模型根目录为 `/workspace/models`，可通过 `--dir` 修改。
+
+停止服务：
+
+```bash
+./stop.sh
+```
+
+开发模式：
 
 ```bash
 npm run dev -- --host 127.0.0.1
 ```
 
-Open the URL printed by Vite and add paths, for example
-`?dir=/path/to/root&file=assemblies/robot-arm/robot-arm.step`.
-Local tools should not assume a fixed port. Use
-`npm run serve -- --dir /path/to/root --json` for agent-driven review. It starts
-at port `4178`, scans forward to the first free port when that one is taken, and
-prints a machine-readable `{"url":...,"port":...}` line as its last stdout line.
-`serve` is the entrypoint the bundled `cad-viewer` skill runtime ships, so it is
-what `skills/cad-viewer/SKILL.md` documents.
+打开 Vite 输出的地址，并附加目录与文件参数：
 
-`npm run agent:start -- --dir /path/to/root` is a source-checkout-only launcher
-on top of the same server. It additionally picks Vite dev mode when the skill
-viewer path is a development symlink and reuses a compatible existing Viewer,
-skipping viewers with a different launcher-provided `git` value or a different
-requested default `--dir`. It is deliberately **not** bundled into
-`skills/cad-viewer/scripts/viewer`, so skill-facing docs must not reference it.
-Note it requires `--dir` and rejects `--shutdown-after`.
-
-Use Vite's standard `--port` argument only when a specific dev port is needed.
-Local dev and production servers stay running unless `VIEWER_SERVER_LIFETIME_MS`
-is set or production `serve` is started with `--shutdown-after <duration>`.
-
-The local filesystem backend accepts absolute or startup-directory-relative
-`?dir=` values directly in the Viewer URL. Once seen, the active directory is
-stored in tab-local `sessionStorage`, so subsequent navigation can omit `?dir=`
-and continue using the same directory. The `--dir` startup path is the first
-active directory; when omitted, the startup directory is used. If multiple
-directories have been scanned and no `?dir=` or stored directory is active, the
-Viewer shows a directory picker. `?file=` is always relative to the active
-directory.
-
-Install the local Python artifact package when iterating on local STEP
-regeneration:
-
-```bash
-python -m pip install -r requirements.txt
+```text
+?dir=/absolute/path/to/root&file=assemblies/robot-arm/robot-arm.step
 ```
 
-Agent handoff links from the cad-viewer skill should still include an absolute
-`?dir=` on every returned URL, plus an absolute `file=` value for each requested
-file. The session-storage fallback is for same-tab navigation, not for durable
-review links.
-
-## Project Layout
-
-- `src/client/`: React app, browser state, styling, and viewer/workbench UI.
-- `src/client/components/`: top-level CAD, DXF, workbench, and shadcn-style UI
-  components.
-- `src/client/workbench/`: selection, persistence, file-sheet, alert, motion,
-  and reference helpers that are not React components.
-- `src/client/ui/`: viewer-owned browser utilities such as clipboard, color
-  scheme, class merging, and DOM helpers.
-- `src/server/`: local and hosted backend adapters, HTTP middleware, and the
-  local production server.
-- `api/cad/`: Vercel serverless shims for `/__cad/*` routes.
-- `scripts/`: developer and runtime launchers, plus the test runner.
-- `docs/`: workflow reference docs for backend storage, browser persistence,
-  and MoveIt2.
-- `moveit2_server/`: optional Python websocket backend for SRDF controls.
-
-The shared non-React CAD runtime source lives in `../packages/cadjs`, and the
-shared non-React implicit CAD runtime source lives in `../packages/implicitjs`.
-On `develop`, `viewer/packages/*` is a symlinked development layout; keep
-reusable parsing, rendering, sidecar, selector, topology, implicit shader,
-snapshot, and export logic in the source packages.
-
-## Common Commands
+服务端可用参数：
 
 ```bash
-npm run dev          # Vite dev server with local CAD API middleware
-npm run agent:start  # Source-only launcher: chooses dev/serve mode, reuses viewers
-npm run build        # Production frontend build
-npm run serve        # Serve dist/ with the local or hosted backend (bundled entrypoint)
-npm run test         # Discover and run all JS tests
-npm run upload:blob  # Upload a hosted catalog and supported viewer assets
+npm run serve -- --dir /path/to/root --host 0.0.0.0 --port 4178
 ```
 
-`npm run test` uses `scripts/run-tests.mjs`, which discovers
-`*.test.js` and `*.test.mjs` under `src/` and `scripts/`. To run specific tests:
+`npm run serve` 是打包运行时使用的入口，端口被占用时会向后寻找空闲端口，并在最后一行输出 `{"url":...,"port":...}`。`npm run agent:start -- --dir <path>` 仅存在于源码仓库，用于自动选择 dev/serve 模式并复用兼容的查看器实例。
 
-```bash
-node scripts/run-tests.mjs src/client/workbench/sidebar.test.js
-node scripts/run-tests.mjs src/server/localAssetBackend.test.mjs
-```
-
-## Runtime Configuration
-
-Important environment variables:
-
-- `VIEWER_ASSET_BACKEND`: `local-fs` for local files or `vercel-blob` for hosted
-  Blob assets.
-- `VIEWER_DEFAULT_DIR`: default local directory used by Vite dev mode.
-  `npm run agent:start -- --dir <path>` sets this automatically when it launches
-  Vite.
-- `VIEWER_DEFAULT_FILE`: active-directory-relative file opened when `?file=`
-  is absent and a `?dir=` or stored active directory is available.
-- `VIEWER_SERVER_LIFETIME_MS`: optional server lifetime in milliseconds for
-  local dev and production servers. When unset, there is no automatic shutdown.
-- `VIEWER_GITHUB_URL`: optional top-bar GitHub link target. When set, the
-  version label links to the matching GitHub release tag. For GitHub-hosted
-  repositories, the Viewer also checks the latest release and lightly marks the
-  version label when a newer release is available.
-- `VIEWER_DISCORD_URL`: optional top-bar Discord community link target.
-- `VIEWER_ALLOWED_HOSTS`: extra hostnames accepted by local Vite dev and
-  production servers.
-- `VIEWER_MOVEIT2_WS_URL`: optional websocket URL for SRDF MoveIt2 controls.
-- `VIEWER_CAD_PYTHON`: optional Python executable for local STEP regeneration.
-- `VIEWER_CAD_PYTHONPATH` / `CAD_PYTHONPATH`: optional Python source path for
-  the `cadpy` package.
-- `VIEWER_SERVER_REGISTRY`: optional local server registry JSON path.
-- `VIEWER_AUTH_DATA_DIR`: directory for `users.json` and the session secret.
-  Defaults to `<viewer app root>/.icad-data`. Keep it on persistent storage and
-  out of the published `dist/` bundle.
-- `VIEWER_GIT`: optional launcher-provided git identity, exposed as `git` by
-  `/__cad/server` and used by `npm run agent:start` to avoid reusing viewers
-  from other git worktrees or branches. Ordinary users should not need to set it
-  manually.
-
-`VIEWER_LOCAL_ROOT_DIR` and `VIEWER_LOCAL_WORKSPACE_ROOT` are removed for local
-filesystem viewing. Setting either variable, or using the old fixed-root startup
-flag, is a hard startup error; use `--dir` for the startup default and an
-absolute `?dir=` URL parameter for review links.
-
-Vercel Blob backend variables:
-
-- `VIEWER_VERCEL_BLOB_PREFIX`: Blob prefix for all catalog assets. For token-free
-  hosted deployments, use the public Blob URL for the prefix, such as
-  `https://<store-id>.public.blob.vercel-storage.com/models2`. Trusted local
-  upload scripts may use the path prefix, such as `models2`.
-
-Hosted Vercel API routes are read-only. They serve the catalog and file assets
-but do not regenerate STEP artifacts or require a Blob read/write token at
-runtime. The hosted backend always reads `catalog.json` at the root of
-`VIEWER_VERCEL_BLOB_PREFIX`; for the example above, that is
-`https://<store-id>.public.blob.vercel-storage.com/models2/catalog.json`. Use
-`VIEWER_VERCEL_BLOB_READ_WRITE_TOKEN` or `BLOB_READ_WRITE_TOKEN` only for
-trusted local upload or maintenance scripts. Hosted server metadata derives the
-viewer URL from
-Vercel's system environment variables (`VERCEL_PROJECT_PRODUCTION_URL`,
-`VERCEL_URL`, then `VERCEL_BRANCH_URL`).
-
-Upload a catalog and supported viewer assets from a local directory with
-`npm run upload:blob -- /path/to/models`. Uploads exclude `mechbench/`,
-`mechbench2/`, `7dof_arm/`, and Python source files by default; public Blob
-catalogs omit Python source paths and URLs. Add a `.vieweruploadignore` file or
-pass `--exclude <pattern>` for project-specific upload filters. Pass
-`--skip-existing --fetch-missing-lfs` for publish-style uploads that reuse
-matching remote catalog assets and fetch only the Git LFS objects needed for
-new or changed uploads. The repository publish wrapper,
-`scripts/viewer/upload-viewer-models-catalog.sh`, owns the branch-defined Blob
-path prefix for model catalog uploads.
-
-Production builds contain the frontend and initial catalog module only. CAD
-assets are served by a backend and are not copied into `dist/`.
-
-## Accounts and MCP Access
-
-The viewer serves its own authentication API; both the app and `/api/mcp`
-require a signed-in session. Accounts and MCP keys are stored in
-`VIEWER_AUTH_DATA_DIR` (`users.json`, mode 600), and sessions are signed with
-`<VIEWER_AUTH_DATA_DIR>/session-secret`.
-
-Auth endpoints:
-
-- `POST /api/auth/register`: name, 11-digit mainland China mobile number,
-  password (6+ chars), optional email, `agreement: true`.
-- `POST /api/auth/login` and `POST /api/auth/logout`.
-- `GET /api/auth/me`: current user; returns 401 when unauthenticated.
-
-Chat history endpoints (session required, isolated by account):
-
-- `GET /api/chat/messages`: stored conversation for the signed-in user.
-- `PUT /api/chat/messages`: replace the stored conversation (last 200 messages).
-- `DELETE /api/chat/messages`: clear the stored conversation.
-
-Successful register/login responses set an HttpOnly, SameSite=Lax
-`icad_session` cookie valid for 7 days. All `/__cad/*` routes return 401 without
-that cookie.
-
-MCP endpoints:
-
-- `GET /api/mcp/config`: server metadata, tool list, and per-user keys.
-- `POST /api/mcp`: MCP JSON-RPC (`initialize`, `ping`, `tools/list`,
-  `tools/call`) authenticated by `Authorization: Bearer icad_...` or
-  `X-API-Key`.
-- `POST /api/mcp/keys`, `POST /api/mcp/keys/:id/rotate`,
-  `POST /api/mcp/keys/:id/disable`, `POST /api/mcp/keys/:id/reveal`: manage up
-  to 10 active keys. Keys are compared by SHA-256 hash and stored with an
-  AES-256-GCM encrypted copy, so the owner can view and copy an existing key
-  again from the settings page.
-
-Tools exposed over MCP: `list_files`, `search_files`, `file_info`,
-`open_viewer`, `open_file`, `upload_file`, `run_demo`, `demo_status`,
-`generation_status`, and `server_info`.
-
-`open_viewer` returns a one-time, two-minute sign-in link for the API key's
-account. Opening the link sets the session cookie and redirects to the viewer,
-or straight to a chosen file, so no account or password prompt appears. The
-MCP `initialize` response lists all capabilities in Chinese.
-
-`open_file` declares its `file` argument as a dynamic enum built from the
-viewer catalog, so MCP clients that render enum inputs show a file dropdown and
-open the chosen file in the signed-in viewer.
-
-`upload_file` accepts base64 content plus a filename, writes it into the
-viewer's Local Files directory, and opens it by default. `run_demo` accepts a
-natural-language instruction, such as "打开 turbine.glb，切换到线框，旋转 90
-度，截图", converts it into ordered viewer actions with the configured LLM (with
-a local parser fallback), and queues them for the signed-in viewer to execute
-within about a second. `demo_status` returns the latest execution report.
-
-## Reference Docs
-
-- [Backend storage](./docs/backend.md): local filesystem and Vercel Blob backend
-  contracts.
-- [Browser storage](./docs/storage.md): URL, `localStorage`, and
-  `sessionStorage` ownership.
-- [MoveIt2 server](./docs/moveit2-server.md): optional SRDF websocket backend.
-- `cadjs` render pipeline: shared render APIs used by the viewer, docs, and
-  snapshot runtime. In this workbench, see
-  `../packages/cadjs/docs/render-pipeline.md`.
-- `implicitjs` runtime: shared implicit CAD model, shader render, snapshot, and
-  export APIs. In this workbench, see `../packages/implicitjs/README.md`.
-
-## Verification
-
-Run the focused viewer checks before handing off viewer changes:
+运行测试：
 
 ```bash
 npm run test
-npm run build
 ```
 
-For UI behavior changes, also run `npm run dev -- --host 127.0.0.1`, open the
-printed URL with `?dir=/absolute/root&file=path/to/model.step`,
-and check that the app renders, selection works, and the browser console is
-clean.
+## 功能模块
+
+### 模型查看与审查
+
+- 侧边栏按目录结构列出模型，支持搜索、过滤与文件信息查看。
+- STEP 装配支持零件树、面/边选择、隐藏与隔离。
+- 面与边可复制为稳定 CAD 引用，便于在对话或工单中复用。
+- 网格模型支持线框、实体、边线显示切换与视图复位。
+- G-code 显示打印路径与层信息，DXF 显示二维轮廓，3MF 显示多材质网格。
+
+### 机器人与运动规划
+
+- URDF/SDF 展示关节层级、连杆与关节类型。
+- SRDF 展示规划组、末端执行器与禁用碰撞对。
+- 配置 `VIEWER_MOVEIT2_WS_URL` 后可进行 IK 求解与路径规划。
+
+### AI 助手与自然语言演示
+
+- 对话面板保存最近 200 条消息，按账号隔离。
+- MCP 的 `run_demo` 把中文指令解析为有序动作：打开文件、切换线框、旋转、截图等。
+- 前端约每 1.2 秒轮询演示队列，执行结果写入报告，`demo_status` 可查询最近 10 次结果。
+
+### 账号与 MCP 管理
+
+- 手机号注册与登录，密码使用 scrypt 哈希，会话 Cookie 有效期 7 天。
+- `/mcp` 页面集中管理 API Key：创建、查看、复制、轮换、停用、删除。
+- Key 以 `sk-` 开头，服务端保存 SHA-256 摘要与 AES-256-GCM 加密副本。
+
+## MCP 接入
+
+MCP 端点为 `POST /api/mcp`，使用 API Key 鉴权。客户端配置示例：
+
+```json
+{
+  "mcpServers": {
+    "icad": {
+      "type": "http",
+      "url": "https://your-host/api/mcp",
+      "headers": {
+        "Authorization": "Bearer sk-your-api-key"
+      }
+    }
+  }
+}
+```
+
+在 `/mcp` 页面生成 Key 后填入客户端。远程连接器无需账号密码：`open_viewer` 返回一次性登录链接，有效期 2 分钟，打开后写入会话 Cookie 并跳转到查看器或指定文件。
+
+| 工具 | 用途 |
+| --- | --- |
+| `list_capabilities` | 返回中文能力清单，远程客户端应先调用 |
+| `list_files` | 列出目录下的模型文件 |
+| `search_files` | 按关键词搜索文件 |
+| `file_info` | 查看文件大小、类型与修改时间 |
+| `open_viewer` | 生成免密登录链接，可指定文件 |
+| `open_file` | 打开目录内文件，`file` 参数为动态枚举 |
+| `upload_file` | 以 base64 上传文件并默认打开 |
+| `run_demo` | 执行自然语言演示指令 |
+| `demo_status` | 查询最近演示报告 |
+| `generation_status` | 查询 STEP 资产生成状态 |
+| `server_info` | 返回服务端目录与运行信息 |
+
+`initialize` 的 `instructions` 要求客户端在收到任何输入时先调用 `list_capabilities`，展示中文编号选项后再执行具体工具。
+
+## 项目截图
+
+| 工作台首页 | STEP 查看 |
+| --- | --- |
+| ![工作台首页](docs/screenshots/01-home.png) | ![STEP 查看](docs/screenshots/02-step-viewer.png) |
+
+| 机器人工作区 | 本地文件浏览 |
+| --- | --- |
+| ![机器人工作区](docs/screenshots/04-robot.png) | ![本地文件浏览](docs/screenshots/10-local-files.png) |
+
+| AI 助手 | MCP 设置 |
+| --- | --- |
+| ![AI 助手](docs/screenshots/12-ai-chat.png) | ![MCP 设置](docs/screenshots/17-mcp-settings.png) |
+
+## 数据与持久化
+
+- 账号与会话：`VIEWER_AUTH_DATA_DIR` 下的 `users.json`（权限 600）与 `session-secret`，默认目录为 `.icad-data`。
+- 聊天记录：`chats/<userId>.json`，每账号独立。
+- 模型资产：`VIEWER_ASSET_BACKEND=local-fs` 读取本地目录；`vercel-blob` 读取托管 Blob 目录中的 `catalog.json`。
+- MCP Key：同一 `users.json` 保存哈希与加密副本，每个账号最多 10 个有效 Key。
+- 目录选择：`?dir=` 写入标签页级 `sessionStorage`，同一标签页后续导航可省略该参数。
+
+轮换 `session-secret` 后，旧 Key 的加密副本无法解密，需要重新生成 Key。
+
+## 配置说明
+
+| 变量 | 说明 |
+| --- | --- |
+| `VIEWER_ASSET_BACKEND` | `local-fs` 或 `vercel-blob` |
+| `VIEWER_DEFAULT_DIR` | 默认模型根目录 |
+| `VIEWER_DEFAULT_FILE` | 默认打开的相对文件路径 |
+| `VIEWER_ALLOWED_HOSTS` | 额外允许的 Host，逗号分隔 |
+| `VIEWER_AUTH_DATA_DIR` | 账号与会话数据目录 |
+| `VIEWER_CAD_PYTHON` | STEP 重建使用的 Python 解释器 |
+| `VIEWER_CAD_PYTHONPATH` | `cadpy` 源码路径 |
+| `VIEWER_MOVEIT2_WS_URL` | MoveIt2 WebSocket 地址 |
+| `VIEWER_SERVER_LIFETIME_MS` | 服务自动退出时间，未设置时常驻 |
+| `VIEWER_GITHUB_URL` | 顶栏 GitHub 与版本链接目标 |
+| `VIEWER_DISCORD_URL` | 顶栏 Discord 链接目标 |
+| `VIEWER_VERCEL_BLOB_PREFIX` | Blob 目录前缀或公开访问 URL |
+| `VIEWER_VERCEL_BLOB_READ_WRITE_TOKEN` | 本地上传脚本使用的写令牌 |
+
+完整示例见 `.env.example`。
+
+## 项目结构
+
+```text
+viewer/
+├── src/client/           React 应用、工作台、认证与设置页面
+├── src/server/           本地服务、认证、MCP、演示队列、资产后端
+├── api/cad/              Vercel Serverless 适配层
+├── packages/cadjs/       CAD 解析、渲染、拓扑与快照运行时
+├── packages/implicitjs/  隐式建模运行时
+├── packages/cadpy/       STEP 生成与参数化 Python 包
+├── public/draco/         Draco 解码器静态资源
+├── docs/                 后端、存储、MoveIt2 文档与截图
+├── scripts/              开发启动器、测试运行器、Blob 上传脚本
+└── moveit2_server/       可选 MoveIt2 WebSocket 后端
+```
+
+## 部署
+
+本地或容器部署：
+
+```bash
+npm ci
+npm run build
+./start.sh
+```
+
+服务默认监听 `127.0.0.1:4178`，容器或远程预览需在 `start.sh` 中将 `HOST` 改为 `0.0.0.0`，或在 `npm run serve` 时传入 `--host 0.0.0.0`。
+
+Vercel 部署使用 `vercel.json`：构建 `dist/`，将 `/__cad/*` 重写到 `api/cad/*`。托管模式仅提供只读目录与文件访问，不执行 STEP 重建。
+
+生产数据目录应挂载持久卷，并将 `VIEWER_AUTH_DATA_DIR` 指向该卷。
+
+## 交付文档
+
+- [后端存储契约](docs/backend.md)
+- [浏览器存储归属](docs/storage.md)
+- [MoveIt2 服务](docs/moveit2-server.md)
+- 应用内帮助页：登录后点击顶栏帮助入口
+
+## 安全说明
+
+- `.env`、`.icad-data`、账号文件与令牌文件不进入版本库。
+- API Key 仅以 `sk-` 前缀展示，明文只在创建或主动查看时返回。
+- 服务端比较 SHA-256 摘要，加密副本使用由 `session-secret` 派生的密钥。
+- 会话 Cookie 为 HttpOnly、SameSite=Lax；所有 `/__cad/*` 与 `/api/mcp` 请求都要求鉴权。
+- 上传文件写入模型根目录下的 `本地文件/`，文件名会被规范化。
+
+## 仓库
+
+- GitHub：https://github.com/David-Lee-Q/text-to-cad
+
+## 许可证
+
+MIT License，见 [LICENSE](../LICENSE)。

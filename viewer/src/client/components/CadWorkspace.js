@@ -38,6 +38,7 @@ import ViewerLoadingOverlay from "./workbench/ViewerLoadingOverlay";
 import FloatingToolBar from "./workbench/FloatingToolBar";
 import CadWorkspaceTopBar from "./workbench/CadWorkspaceTopBar";
 import AIChatDrawer from "./workbench/AIChatDrawer";
+import { startDemoCommandPolling } from "@/workbench/demoCommands";
 import { useI18n } from "@/i18n";
 import CadWorkspaceHome from "./workbench/CadWorkspaceHome";
 import { useCadAssets } from "./workbench/hooks/useCadAssets";
@@ -8802,6 +8803,12 @@ export default function CadWorkspace({
     handleResetUrdfPose,
     handleColorSchemePreferenceChange
   ]);
+
+  const demoActionsRef = useRef(aiChatActions);
+  useEffect(() => {
+    demoActionsRef.current = aiChatActions;
+  }, [aiChatActions]);
+  useEffect(() => startDemoCommandPolling({ getActions: () => demoActionsRef.current }), []);
 
   const aiChatContext = useMemo(() => ({
     sourceFormat: selectedEntrySourceFormat,

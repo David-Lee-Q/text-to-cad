@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { KeyRound, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,12 +10,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/auth/AuthProvider";
 import { useI18n } from "@/i18n";
-import McpSettingsDialog from "@/components/mcp/McpSettingsDialog";
 
 export default function AccountMenu() {
   const { t } = useI18n();
   const { user, logout } = useAuth();
-  const [mcpOpen, setMcpOpen] = useState(false);
 
   if (!user) {
     return null;
@@ -48,7 +45,14 @@ export default function AccountMenu() {
               <span className="text-[11px] font-normal text-muted-foreground">{user.phone}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setMcpOpen(true)}>
+            <DropdownMenuItem
+              onSelect={() => {
+                if (window.location.pathname !== "/mcp") {
+                  window.history.pushState({ mcpFromWorkspace: true }, "", "/mcp");
+                  window.dispatchEvent(new Event("icad:routechange"));
+                }
+              }}
+            >
               <KeyRound className="size-4" />
               {t("accountMcp")}
             </DropdownMenuItem>
@@ -60,7 +64,6 @@ export default function AccountMenu() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <McpSettingsDialog open={mcpOpen} onOpenChange={setMcpOpen} />
     </>
   );
 }

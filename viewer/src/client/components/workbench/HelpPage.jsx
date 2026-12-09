@@ -75,9 +75,9 @@ const HELP_DOCUMENT = {
           {
             title: "MCP Access",
             blocks: [
-              { type: "p", text: "Choose MCP access to generate API keys and copy a ready-to-paste client configuration for Claude Desktop, Cursor or any MCP client. Plaintext keys are shown once, so store them safely. Rotate or disable keys at any time; up to 10 active keys are allowed." },
-              { type: "p", text: "The endpoint speaks JSON-RPC 2024-11-05 at /api/mcp and exposes list_files, search_files, file_info, generation_status and server_info. Authenticate with an Authorization: Bearer <key> header or an X-API-Key header." },
-              { type: "image", src: "/docs/help-screenshots/17-mcp-settings.png", alt: "MCP access dialog with endpoint, client configuration and an active API key" }
+              { type: "p", text: "Choose MCP access to generate API keys and copy a ready-to-paste client configuration for Claude Desktop, Cursor or any MCP client. Keys are stored encrypted and can be viewed and copied again at any time. Rotate or disable keys as needed; up to 10 active keys are allowed." },
+              { type: "p", text: "The endpoint speaks JSON-RPC 2024-11-05 at /api/mcp and exposes list_files, search_files, file_info, open_viewer, open_file, upload_file, run_demo, demo_status, generation_status and server_info. open_viewer returns a one-time sign-in link so a browser opens the viewer without an account or password. open_file builds its file argument from the catalog so clients show a dropdown and open the choice directly. upload_file stores base64 content in Local Files and opens it; run_demo executes a natural-language instruction such as opening a model, switching display modes, rotating or taking a screenshot in the signed-in viewer. Authenticate with an Authorization: Bearer <key> header or an X-API-Key header." },
+              { type: "image", src: "/docs/help-screenshots/17-mcp-settings.png", alt: "MCP settings page with endpoint, client configuration and an active API key" }
             ]
           }
         ]
@@ -445,9 +445,9 @@ const HELP_DOCUMENT = {
           {
             title: "MCP 接入",
             blocks: [
-              { type: "p", text: "在 MCP 接入中可生成 API Key，并复制适用于 Claude Desktop、Cursor 或任意 MCP 客户端的配置片段。明文 Key 仅展示一次，请妥善保存；可随时轮换或停用，最多保留 10 个有效 Key。" },
-              { type: "p", text: "接口位于 /api/mcp，使用 JSON-RPC 2024-11-05，提供 list_files、search_files、file_info、generation_status 与 server_info 工具。鉴权使用 Authorization: Bearer <key> 或 X-API-Key 请求头。" },
-              { type: "image", src: "/docs/help-screenshots/17-mcp-settings.png", alt: "MCP 接入弹窗，包含接口地址、客户端配置与已创建的 API Key" }
+              { type: "p", text: "在 MCP 接入中可生成 API Key，并复制适用于 Claude Desktop、Cursor 或任意 MCP 客户端的配置片段。Key 以加密形式保存，可随时查看并再次复制；可随时轮换或停用，最多保留 10 个有效 Key。" },
+              { type: "p", text: "接口位于 /api/mcp，使用 JSON-RPC 2024-11-05，提供 list_files、search_files、file_info、open_viewer、open_file、upload_file、run_demo、demo_status、generation_status 与 server_info 工具。open_viewer 生成一次性免密登录链接，浏览器打开后直接进入查看器；open_file 用目录中的文件生成选项，客户端会以下拉菜单呈现并直接打开所选文件。upload_file 将 base64 内容写入本地文件并打开；run_demo 接收自然语言指令，在已登录查看器中打开模型、切换显示模式、旋转或截图。鉴权使用 Authorization: Bearer <key> 或 X-API-Key 请求头。" },
+              { type: "image", src: "/docs/help-screenshots/17-mcp-settings.png", alt: "MCP 接入独立页面，包含接口地址、客户端配置与已创建的 API Key" }
             ]
           }
         ]

@@ -230,12 +230,30 @@ MCP endpoints:
   `tools/call`) authenticated by `Authorization: Bearer icad_...` or
   `X-API-Key`.
 - `POST /api/mcp/keys`, `POST /api/mcp/keys/:id/rotate`,
-  `POST /api/mcp/keys/:id/disable`: manage up to 10 active keys. Plaintext keys
-  are returned only at creation or rotation time; only their SHA-256 hashes are
-  stored.
+  `POST /api/mcp/keys/:id/disable`, `POST /api/mcp/keys/:id/reveal`: manage up
+  to 10 active keys. Keys are compared by SHA-256 hash and stored with an
+  AES-256-GCM encrypted copy, so the owner can view and copy an existing key
+  again from the settings page.
 
 Tools exposed over MCP: `list_files`, `search_files`, `file_info`,
+`open_viewer`, `open_file`, `upload_file`, `run_demo`, `demo_status`,
 `generation_status`, and `server_info`.
+
+`open_viewer` returns a one-time, two-minute sign-in link for the API key's
+account. Opening the link sets the session cookie and redirects to the viewer,
+or straight to a chosen file, so no account or password prompt appears. The
+MCP `initialize` response lists all capabilities in Chinese.
+
+`open_file` declares its `file` argument as a dynamic enum built from the
+viewer catalog, so MCP clients that render enum inputs show a file dropdown and
+open the chosen file in the signed-in viewer.
+
+`upload_file` accepts base64 content plus a filename, writes it into the
+viewer's Local Files directory, and opens it by default. `run_demo` accepts a
+natural-language instruction, such as "打开 turbine.glb，切换到线框，旋转 90
+度，截图", converts it into ordered viewer actions with the configured LLM (with
+a local parser fallback), and queues them for the signed-in viewer to execute
+within about a second. `demo_status` returns the latest execution report.
 
 ## Reference Docs
 

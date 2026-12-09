@@ -54,6 +54,19 @@ test("signed sessions survive verification and reject tampering", () => {
   assert.equal(store.verifySession("v1.bogus.signature"), null);
 });
 
+test("legacy keys without an encrypted secret ask for rotation", () => {
+  const store = tempStore();
+  const user = store.register({ name: "Ada", phone: "13800138000", password: "secret123" });
+  const created = store.createKey(user.id, "Old");
+  const record = store.userRecord(user.id).mcpKeys.find((key) => key.id === created.record.id);
+  delete record.secretCipher;
+  assert.equal(store.listKeys(user.id)[0].canReveal, false);
+  assert.throws(
+    () => store.revealKey(user.id, created.record.id),
+    (error) => error.code === "key_not_recoverable",
+  );
+});
+
 test("MCP keys can be created, rotated, disabled and deleted", () => {
   const store = tempStore();
   const user = store.register({ name: "Ada", phone: "13800138000", password: "secret123" });
@@ -62,12 +75,19 @@ test("MCP keys can be created, rotated, disabled and deleted", () => {
   assert.match(created.key, /^icad_[0-9a-f]{48}$/u);
   assert.equal(created.record.prefix, created.key.slice(0, 12));
   assert.equal(store.authenticateKey(created.key).id, user.id);
+  assert.equal(created.record.canReveal, true);
+  assert.equal(store.revealKey(user.id, created.record.id).key, created.key);
   assert.equal(store.authenticateKey("icad_deadbeef"), null);
 
   const rotated = store.rotateKey(user.id, created.record.id);
   assert.notEqual(rotated.key, created.key);
   assert.equal(store.authenticateKey(created.key), null);
   assert.equal(store.authenticateKey(rotated.key).id, user.id);
+  assert.equal(store.revealKey(user.id, created.record.id).key, rotated.key);
+  assert.throws(
+    () => store.revealKey(user.id, "missing-key"),
+    (error) => error.code === "key_not_found",
+  );
 
   store.disableKey(user.id, created.record.id);
   assert.equal(store.authenticateKey(rotated.key), null);

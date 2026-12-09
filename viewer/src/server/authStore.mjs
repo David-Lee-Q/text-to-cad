@@ -48,6 +48,31 @@ function base64UrlDecode(value) {
   return Buffer.from(value, "base64url").toString("utf8");
 }
 
+function deriveKeyCipherKey(signingSecret) {
+  return crypto.createHash("sha256").update("icad-mcp-key-v1").update(signingSecret).digest();
+}
+
+function encryptKeySecret(rawKey, signingSecret) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", deriveKeyCipherKey(signingSecret), iv);
+  const encrypted = Buffer.concat([cipher.update(rawKey, "utf8"), cipher.final()]);
+  return `v1.${iv.toString("base64url")}.${cipher.getAuthTag().toString("base64url")}.${encrypted.toString("base64url")}`;
+}
+
+function decryptKeySecret(payload, signingSecret) {
+  const parts = String(payload || "").split(".");
+  if (parts.length !== 4 || parts[0] !== "v1") {
+    throw new AuthError("key_not_recoverable", "This key cannot be revealed", 409);
+  }
+  try {
+    const decipher = crypto.createDecipheriv("aes-256-gcm", deriveKeyCipherKey(signingSecret), Buffer.from(parts[1], "base64url"));
+    decipher.setAuthTag(Buffer.from(parts[2], "base64url"));
+    return Buffer.concat([decipher.update(Buffer.from(parts[3], "base64url")), decipher.final()]).toString("utf8");
+  } catch {
+    throw new AuthError("key_not_recoverable", "This key cannot be revealed", 409);
+  }
+}
+
 function hashSecret(value) {
   return crypto.createHash("sha256").update(String(value)).digest("hex");
 }
@@ -96,6 +121,7 @@ function sanitizeKey(record) {
     rotatedAt: record.rotatedAt || "",
     lastUsedAt: record.lastUsedAt || "",
     disabled: Boolean(record.disabled),
+    canReveal: Boolean(record.secretCipher),
   };
 }
 
@@ -275,6 +301,7 @@ export function createAuthStore({ dataDir, now = () => Date.now() } = {}) {
       name: String(name || "").trim().slice(0, 40) || `Key ${activeCount + 1}`,
       prefix: rawKey.slice(0, 12),
       hash: hashSecret(rawKey),
+      secretCipher: encryptKeySecret(rawKey, signingSecret),
       createdAt: new Date(now()).toISOString(),
       rotatedAt: "",
       lastUsedAt: "",
@@ -296,12 +323,28 @@ export function createAuthStore({ dataDir, now = () => Date.now() } = {}) {
     }
     const rawKey = `${MCP_KEY_PREFIX}${crypto.randomBytes(24).toString("hex")}`;
     record.hash = hashSecret(rawKey);
+    record.secretCipher = encryptKeySecret(rawKey, signingSecret);
     record.prefix = rawKey.slice(0, 12);
     record.rotatedAt = new Date(now()).toISOString();
     record.lastUsedAt = "";
     record.disabled = false;
     persist();
     return { key: rawKey, record: sanitizeKey(record) };
+  }
+
+  function revealKey(userId, keyId) {
+    const user = findById(userId);
+    if (!user) {
+      throw new AuthError("unauthorized", "Authentication required", 401);
+    }
+    const record = (user.mcpKeys || []).find((key) => key.id === keyId);
+    if (!record) {
+      throw new AuthError("key_not_found", "API key not found", 404);
+    }
+    if (!record.secretCipher) {
+      throw new AuthError("key_not_recoverable", "This key was created before reveal support. Rotate it to view the new key.", 409);
+    }
+    return { key: decryptKeySecret(record.secretCipher, signingSecret), record: sanitizeKey(record) };
   }
 
   function disableKey(userId, keyId) {
@@ -365,6 +408,7 @@ export function createAuthStore({ dataDir, now = () => Date.now() } = {}) {
     listKeys,
     createKey,
     rotateKey,
+    revealKey,
     disableKey,
     deleteKey,
     authenticateKey,

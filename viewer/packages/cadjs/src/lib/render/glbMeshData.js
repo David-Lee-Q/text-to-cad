@@ -475,18 +475,24 @@ function buildMeshDataFromGltf(THREE, gltf) {
   };
 }
 
-function parseGlb(GLTFLoader, buffer) {
+function parseGlb(GLTFLoader, DRACOLoader, buffer) {
   const loader = new GLTFLoader();
+  const dracoLoader = new DRACOLoader();
+  dracoLoader.setDecoderPath(`${import.meta.env?.BASE_URL || "/"}draco/`);
+  loader.setDRACOLoader(dracoLoader);
   return new Promise((resolve, reject) => {
     loader.parse(buffer, "", resolve, reject);
+  }).finally(() => {
+    dracoLoader.dispose();
   });
 }
 
 export async function buildMeshDataFromGlbBuffer(buffer) {
-  const [THREE, { GLTFLoader }] = await Promise.all([
+  const [THREE, { GLTFLoader }, { DRACOLoader }] = await Promise.all([
     import("three"),
     import("three/examples/jsm/loaders/GLTFLoader.js"),
+    import("three/examples/jsm/loaders/DRACOLoader.js"),
   ]);
-  const gltf = await parseGlb(GLTFLoader, buffer);
+  const gltf = await parseGlb(GLTFLoader, DRACOLoader, buffer);
   return buildMeshDataFromGltf(THREE, gltf);
 }

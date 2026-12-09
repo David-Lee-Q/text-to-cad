@@ -1,16 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Copy, KeyRound, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, Eye, EyeOff, KeyRound, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import { useI18n } from "@/i18n";
 import { apiRequest } from "@/auth/authClient";
 import { copyTextToClipboard } from "@/ui/clipboard";
@@ -26,7 +18,7 @@ function formatDate(value) {
   return date.toLocaleString();
 }
 
-export default function McpSettingsDialog({ open, onOpenChange }) {
+export default function McpSettingsPage({ onBack }) {
   const { t } = useI18n();
   const [keys, setKeys] = useState([]);
   const [config, setConfig] = useState(null);
@@ -36,6 +28,7 @@ export default function McpSettingsDialog({ open, onOpenChange }) {
   const [newKeyName, setNewKeyName] = useState("");
   const [createdKey, setCreatedKey] = useState(null);
   const [copiedId, setCopiedId] = useState("");
+  const [revealedKeys, setRevealedKeys] = useState({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,11 +48,9 @@ export default function McpSettingsDialog({ open, onOpenChange }) {
   }, []);
 
   useEffect(() => {
-    if (open) {
-      setCreatedKey(null);
-      load();
-    }
-  }, [open, load]);
+    setCreatedKey(null);
+    load();
+  }, [load]);
 
   const endpoint = useMemo(() => {
     const path = config?.endpoint || "/api/mcp";
@@ -103,6 +94,32 @@ export default function McpSettingsDialog({ open, onOpenChange }) {
       await load();
     } catch {
       setErrorKey("mcpErrorCreate");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const toggleRevealKey = async (key) => {
+    if (revealedKeys[key.id]) {
+      setRevealedKeys((current) => {
+        const next = { ...current };
+        delete next[key.id];
+        return next;
+      });
+      return;
+    }
+    if (key.canReveal === false) {
+      return;
+    }
+    setBusy(key.id);
+    setErrorKey("");
+    try {
+      const data = await apiRequest(`/api/mcp/keys/${encodeURIComponent(key.id)}/reveal`, { method: "POST" });
+      if (data?.key) {
+        setRevealedKeys((current) => ({ ...current, [key.id]: data.key }));
+      }
+    } catch {
+      setErrorKey("mcpErrorReveal");
     } finally {
       setBusy("");
     }
@@ -154,16 +171,39 @@ export default function McpSettingsDialog({ open, onOpenChange }) {
     }
   };
 
+  const goBack = () => {
+    if (typeof onBack === "function") {
+      onBack();
+      return;
+    }
+    window.location.assign("/");
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <KeyRound className="size-4 text-[#356dff]" aria-hidden="true" />
-            {t("mcpTitle")}
-          </DialogTitle>
-          <DialogDescription>{t("mcpDescription")}</DialogDescription>
-        </DialogHeader>
+    <div className="help-page">
+      <header className="help-header">
+        <div className="help-header-left">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={t("helpBackToWorkspace")}
+            title={t("helpBackToWorkspace")}
+            onClick={goBack}
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-sm px-2 text-xs font-medium leading-none text-muted-foreground hover:text-sidebar-foreground"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span aria-hidden="true">{t("helpBackToWorkspace")}</span>
+          </Button>
+        </div>
+        <div className="help-header-title">
+          <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t("mcpTitle")}</span>
+        </div>
+        <div className="help-header-right" />
+      </header>
+      <main className="mx-auto w-full max-w-3xl space-y-4 px-5 py-6">
+        <p className="text-sm text-muted-foreground">{t("mcpDescription")}</p>
 
         {errorKey ? (
           <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
@@ -171,7 +211,7 @@ export default function McpSettingsDialog({ open, onOpenChange }) {
           </p>
         ) : null}
 
-        <section className="space-y-2">
+        <section className="space-y-2 rounded-xl border bg-card p-5">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("mcpEndpointTitle")}</h3>
           <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2">
             <code className="min-w-0 flex-1 truncate text-xs">{endpoint}</code>
@@ -189,9 +229,7 @@ export default function McpSettingsDialog({ open, onOpenChange }) {
           <p className="text-[11px] leading-relaxed text-muted-foreground">{t("mcpAuthHint")}</p>
         </section>
 
-        <Separator />
-
-        <section className="space-y-3">
+        <section className="space-y-3 rounded-xl border bg-card p-5">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("mcpKeysTitle")}</h3>
             <Button type="button" size="sm" variant="ghost" onClick={load} disabled={loading}>
@@ -252,6 +290,19 @@ export default function McpSettingsDialog({ open, onOpenChange }) {
                         type="button"
                         size="xs"
                         variant="ghost"
+                        aria-label={revealedKeys[key.id] ? t("mcpHide") : t("mcpReveal")}
+                        title={key.canReveal === false ? t("mcpRevealUnavailable") : t("mcpReveal")}
+                        onClick={() => toggleRevealKey(key)}
+                        disabled={busy === key.id || key.canReveal === false}
+                        className={key.canReveal === false ? "text-muted-foreground/50" : undefined}
+                      >
+                        {revealedKeys[key.id] ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                        {revealedKeys[key.id] ? t("mcpHide") : t("mcpReveal")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
                         onClick={() => rotateKey(key.id)}
                         disabled={busy === key.id}
                       >
@@ -281,6 +332,21 @@ export default function McpSettingsDialog({ open, onOpenChange }) {
                       </Button>
                     </div>
                   </div>
+                  {revealedKeys[key.id] ? (
+                    <div className="mt-2 flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-amber-900">
+                      <code className="min-w-0 flex-1 break-all text-[11px]">{revealedKeys[key.id]}</code>
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={t("mcpCopy")}
+                        title={t("mcpCopy")}
+                        onClick={() => copy(`revealed-${key.id}`, revealedKeys[key.id])}
+                      >
+                        {copiedId === `revealed-${key.id}` ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                      </Button>
+                    </div>
+                  ) : null}
                   <p className="mt-1 text-[11px] text-muted-foreground">
                     {t("mcpKeyCreatedAt")}: {formatDate(key.createdAt)}
                     {key.lastUsedAt ? ` · ${t("mcpKeyLastUsed")}: ${formatDate(key.lastUsedAt)}` : ` · ${t("mcpKeyNever")}`}
@@ -291,9 +357,7 @@ export default function McpSettingsDialog({ open, onOpenChange }) {
           )}
         </section>
 
-        <Separator />
-
-        <section className="space-y-2">
+        <section className="space-y-2 rounded-xl border bg-card p-5">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("mcpConfigTitle")}</h3>
             <Button
@@ -312,9 +376,7 @@ export default function McpSettingsDialog({ open, onOpenChange }) {
           <p className="text-[11px] leading-relaxed text-muted-foreground">{t("mcpConfigHint")}</p>
         </section>
 
-        <Separator />
-
-        <section className="space-y-2">
+        <section className="space-y-2 rounded-xl border bg-card p-5">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("mcpToolsTitle")}</h3>
           <ul className="grid gap-2 sm:grid-cols-2">
             {(config?.tools || []).map((tool) => (
@@ -325,7 +387,7 @@ export default function McpSettingsDialog({ open, onOpenChange }) {
             ))}
           </ul>
         </section>
-      </DialogContent>
-    </Dialog>
+      </main>
+    </div>
   );
 }

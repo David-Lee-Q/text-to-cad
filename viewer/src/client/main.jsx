@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useSyncExternalStore, useState } from "react";
 import { createRoot } from "react-dom/client";
 import CadWorkspace from "./components/CadWorkspace";
 import HelpPage from "./components/workbench/HelpPage";
+import McpSettingsPage from "./components/mcp/McpSettingsPage";
 import faviconUrl from "./assets/favicon.ico";
 import "./styles/globals.css";
 import { I18nProvider } from "./i18n";
@@ -65,8 +66,16 @@ function BootSplash() {
   );
 }
 
+function readRoute() {
+  const pathname = window.location.pathname;
+  if (pathname === "/mcp" || pathname === "/mcp/") {
+    return "/mcp";
+  }
+  return window.location.hash || "";
+}
+
 function AppRoot() {
-  const [route, setRoute] = useState(() => window.location.hash || "");
+  const [route, setRoute] = useState(readRoute);
   const { user, loading } = useAuth();
   const { manifest, generationStatus, revision, catalogHydrated, catalogRefreshing, catalogError, activeDir } = useSyncExternalStore(
     subscribeCadManifest,
@@ -75,9 +84,15 @@ function AppRoot() {
   );
 
   useEffect(() => {
-    const onHashChange = () => setRoute(window.location.hash || "");
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    const onRouteChange = () => setRoute(readRoute());
+    window.addEventListener("hashchange", onRouteChange);
+    window.addEventListener("popstate", onRouteChange);
+    window.addEventListener("icad:routechange", onRouteChange);
+    return () => {
+      window.removeEventListener("hashchange", onRouteChange);
+      window.removeEventListener("popstate", onRouteChange);
+      window.removeEventListener("icad:routechange", onRouteChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -92,6 +107,21 @@ function AppRoot() {
 
   if (!user) {
     return <AuthPage />;
+  }
+
+  if (route === "/mcp") {
+    return (
+      <McpSettingsPage
+        onBack={() => {
+          if (window.history.state?.mcpFromWorkspace) {
+            window.history.back();
+            return;
+          }
+          window.history.pushState({}, "", "/");
+          window.dispatchEvent(new Event("icad:routechange"));
+        }}
+      />
+    );
   }
 
   if (route.startsWith("#/help")) {

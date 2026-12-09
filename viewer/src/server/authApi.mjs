@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import { AuthError } from "./authStore.mjs";
 import { MCP_TOOLS, SERVER_NAME, SERVER_VERSION, handleMcpRequest } from "./mcpTools.mjs";
 import { sendJson } from "./httpHandlers.mjs";
@@ -8,6 +10,7 @@ const LOGIN_WINDOW_MS = 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 5;
 const REGISTER_WINDOW_MS = 60 * 1000;
 const REGISTER_MAX_ATTEMPTS = 10;
+const VIEWER_LOGIN_TTL_MS = 2 * 60 * 1000;
 
 function readJsonBody(req, { limitBytes = MAX_BODY_BYTES } = {}) {
   return new Promise((resolve, reject) => {
@@ -100,7 +103,36 @@ function createRateLimiter() {
   };
 }
 
-export function createAuthApiMiddleware({ store, chatStore, mcpRuntime, mcpStatus = {} } = {}) {
+export function createAuthApiMiddleware({ store, chatStore, demoQueue, mcpRuntime, mcpStatus = {} } = {}) {
+  const viewerLogins = new Map();
+
+  function pruneViewerLogins() {
+    const now = Date.now();
+    for (const [token, record] of viewerLogins) {
+      if (!record || record.expiresAt <= now) {
+        viewerLogins.delete(token);
+      }
+    }
+  }
+
+  function createViewerLogin(user, { file = "", dir = "" } = {}) {
+    pruneViewerLogins();
+    const token = randomBytes(32).toString("base64url");
+    viewerLogins.set(token, {
+      session: store.signSession(user),
+      file: String(file || ""),
+      dir: String(dir || ""),
+      expiresAt: Date.now() + VIEWER_LOGIN_TTL_MS
+    });
+    return {
+      path: `/api/auth/mcp-login?token=${encodeURIComponent(token)}`,
+      expiresInSeconds: Math.round(VIEWER_LOGIN_TTL_MS / 1000)
+    };
+  }
+
+  if (mcpRuntime && typeof mcpRuntime === "object") {
+    mcpRuntime.createViewerLogin = createViewerLogin;
+  }
   if (!store) {
     throw new Error("createAuthApiMiddleware requires store");
   }
@@ -174,6 +206,38 @@ export function createAuthApiMiddleware({ store, chatStore, mcpRuntime, mcpStatu
       sendJson(res, 200, { ok: true });
       return;
     }
+    if (pathname === "/api/auth/mcp-login") {
+      if (method !== "GET") {
+        res.setHeader("allow", "GET");
+        sendJson(res, 405, { error: "Use GET to sign in from a viewer link", code: "method_not_allowed" });
+        return;
+      }
+      const token = String(new URL(req.url || "/", "http://localhost").searchParams.get("token") || "").trim();
+      const record = token ? viewerLogins.get(token) : null;
+      if (!record || record.expiresAt <= Date.now()) {
+        viewerLogins.delete(token);
+        res.statusCode = 401;
+        res.setHeader("content-type", "text/html; charset=utf-8");
+        res.setHeader("cache-control", "no-store");
+        res.end("<!doctype html><meta charset=\"utf-8\"><title>登录链接已失效</title><p>登录链接已失效或已被使用，请在连接器中重新生成。</p>");
+        return;
+      }
+      viewerLogins.delete(token);
+      res.setHeader("set-cookie", sessionCookie(record.session, req));
+      res.setHeader("cache-control", "no-store");
+      const params = new URLSearchParams();
+      if (record.file) {
+        params.set("file", record.file);
+      }
+      if (record.dir) {
+        params.set("dir", record.dir);
+      }
+      const query = params.toString();
+      res.statusCode = 302;
+      res.setHeader("location", `/${query ? `?${query}` : ""}`);
+      res.end();
+      return;
+    }
     if (pathname === "/api/auth/me") {
       if (method !== "GET") {
         res.setHeader("allow", "GET");
@@ -202,7 +266,7 @@ export function createAuthApiMiddleware({ store, chatStore, mcpRuntime, mcpStatu
       sendJson(res, 405, { error: "Unsupported method", code: "method_not_allowed" });
       return;
     }
-    const match = pathname.match(/^\/api\/mcp\/keys\/([^/]+)(?:\/(rotate|disable))?$/u);
+    const match = pathname.match(/^\/api\/mcp\/keys\/([^/]+)(?:\/(rotate|disable|reveal))?$/u);
     if (!match) {
       sendJson(res, 404, { error: "Not found", code: "not_found" });
       return;
@@ -216,6 +280,15 @@ export function createAuthApiMiddleware({ store, chatStore, mcpRuntime, mcpStatu
         return;
       }
       withUser(req, res, (user) => sendJson(res, 200, store.rotateKey(user.id, keyId)));
+      return;
+    }
+    if (action === "reveal") {
+      if (method !== "POST") {
+        res.setHeader("allow", "POST");
+        sendJson(res, 405, { error: "Use POST to reveal a key", code: "method_not_allowed" });
+        return;
+      }
+      withUser(req, res, (user) => sendJson(res, 200, store.revealKey(user.id, keyId)));
       return;
     }
     if (action === "disable") {
@@ -268,6 +341,44 @@ export function createAuthApiMiddleware({ store, chatStore, mcpRuntime, mcpStatu
     sendJson(res, 405, { error: "Unsupported method", code: "method_not_allowed" });
   }
 
+  async function handleDemoRoute(req, res, pathname) {
+    if (!demoQueue) {
+      sendJson(res, 503, { error: "Demo commands are unavailable", code: "demo_unavailable" });
+      return;
+    }
+    const method = String(req.method || "GET").toUpperCase();
+    if (pathname === "/api/demo/commands") {
+      if (method !== "GET") {
+        res.setHeader("allow", "GET");
+        sendJson(res, 405, { error: "Use GET to poll demo commands", code: "method_not_allowed" });
+        return;
+      }
+      withUser(req, res, (user) => {
+        const commands = demoQueue.drain(user.id);
+        sendJson(res, 200, { commands });
+      });
+      return;
+    }
+    if (pathname === "/api/demo/report") {
+      if (method !== "POST") {
+        res.setHeader("allow", "POST");
+        sendJson(res, 405, { error: "Use POST to report demo results", code: "method_not_allowed" });
+        return;
+      }
+      const body = await readJsonBody(req, { limitBytes: 8 * 1024 });
+      withUser(req, res, (user) => {
+        const record = demoQueue.report(user.id, {
+          commandId: body?.commandId,
+          ok: body?.ok === true,
+          error: body?.error
+        });
+        sendJson(res, 200, { ok: true, report: record });
+      });
+      return;
+    }
+    sendJson(res, 404, { error: "Not found", code: "not_found" });
+  }
+
   function handleMcpConfig(req, res) {
     withUser(req, res, () => {
       sendJson(res, 200, {
@@ -296,11 +407,17 @@ export function createAuthApiMiddleware({ store, chatStore, mcpRuntime, mcpStatu
       sendJson(res, 401, { error: "Invalid or missing MCP API key", code: "unauthorized" });
       return;
     }
-    const payload = await readJsonBody(req, { limitBytes: 1024 * 1024 });
+    const payload = await readJsonBody(req, { limitBytes: 32 * 1024 * 1024 });
     const messages = Array.isArray(payload) ? payload : [payload];
     const responses = [];
     for (const message of messages) {
-      const response = await handleMcpRequest(message, { runtime: mcpRuntime, user });
+      const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+      const forwardedHost = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim();
+      const localHost = /^(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(String(req.headers.host || ""));
+      const protocol = forwardedProto || (req.socket?.encrypted ? "https" : localHost ? "http" : "https");
+      const host = forwardedHost || String(req.headers.host || "").trim();
+      const origin = host ? `${protocol}://${host}` : "";
+      const response = await handleMcpRequest(message, { runtime: mcpRuntime, user, origin });
       if (response) {
         responses.push(response);
       }
@@ -336,6 +453,10 @@ export function createAuthApiMiddleware({ store, chatStore, mcpRuntime, mcpStatu
         }
         if (pathname.startsWith("/api/chat/")) {
           await handleChatRoute(req, res, pathname);
+          return;
+        }
+        if (pathname.startsWith("/api/demo/")) {
+          await handleDemoRoute(req, res, pathname);
           return;
         }
         sendJson(res, 404, { error: "Not found", code: "not_found" });

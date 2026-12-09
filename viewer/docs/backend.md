@@ -48,9 +48,9 @@ Authentication state is a separate backend concern from CAD assets. It lives in
 `src/server/authStore.mjs`:
 
 - `users.json`: users keyed by phone number, with scrypt password hashes
-  (`scrypt$N$r$p$salt$hash`), optional email, timestamps, and hashed MCP keys
-  (`sha256:<hex>`, name, prefix, timestamps, active flag). Written atomically
-  with mode 600.
+  (`scrypt$N$r$p$salt$hash`), optional email, timestamps, and MCP keys with a
+  SHA-256 hash plus an AES-256-GCM encrypted copy of the plaintext, name,
+  prefix, timestamps, and active flag. Written atomically with mode 600.
 - `session-secret`: 32-byte random secret used to HMAC-sign `icad_session`
   tokens. Rotating this file invalidates every active session.
 - `chats/<userId>.json`: per-account AI chat transcript (`messages`,
@@ -61,7 +61,9 @@ survive a redeploy, and never publish it inside `dist/`.
 
 Sessions are self-contained (`v1.<base64url payload>.<hmac>`) with a 7-day TTL,
 so no server-side session table is needed. MCP keys use the `icad_` prefix and
-are compared by SHA-256 hash.
+are compared by SHA-256 hash. The encrypted key copy uses a cipher key derived
+from `session-secret`, so rotating that file makes existing keys unrecoverable
+through the reveal endpoint.
 
 ## Local Filesystem
 

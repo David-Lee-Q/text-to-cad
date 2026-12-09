@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { createLocalAssetBackend } from "./localAssetBackend.mjs";
 import { createAuthStore } from "./authStore.mjs";
 import { createChatStore } from "./chatStore.mjs";
+import { createDemoQueue } from "./demoQueue.mjs";
 import { createAuthApiMiddleware } from "./authApi.mjs";
 import { createMcpToolRuntime, PROTOCOL_VERSION } from "./mcpTools.mjs";
 import {
@@ -176,10 +177,12 @@ function serverInfoFor({ rootDir = "" } = {}) {
 
 const authStore = createAuthStore({ dataDir: authDataDir });
 const chatStore = createChatStore({ dataDir: authDataDir });
-const mcpRuntime = createMcpToolRuntime({ backend, serverInfo: serverInfoFor });
+const demoQueue = createDemoQueue();
+const mcpRuntime = createMcpToolRuntime({ backend, serverInfo: serverInfoFor, demoQueue });
 const authMiddleware = createAuthApiMiddleware({
   store: authStore,
   chatStore,
+  demoQueue,
   mcpRuntime,
   mcpStatus: { protocolVersion: PROTOCOL_VERSION },
 });

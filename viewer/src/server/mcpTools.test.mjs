@@ -52,6 +52,26 @@ test("tools/list exposes the catalog tools", async () => {
   );
   const names = response.result.tools.map((tool) => tool.name);
   assert.deepEqual(names, MCP_TOOLS.map((tool) => tool.name));
+  const openFile = response.result.tools.find((tool) => tool.name === "open_file");
+  assert.deepEqual(openFile.inputSchema.properties.file.enum, [
+    "/models/gear.step",
+    "/models/part.dxf",
+    "/models/robot.urdf"
+  ]);
+});
+
+test("open_file resolves a dropdown value and queues an open action", async () => {
+  const { createDemoQueue } = await import("./demoQueue.mjs");
+  const demoQueue = createDemoQueue();
+  const runtime = createMcpToolRuntime({
+    backend: fixtureRuntime().backend,
+    demoQueue
+  });
+  const result = await call(runtime, "open_file", { file: "/models/gear.step" });
+  assert.equal(result.file, "/models/gear.step");
+  assert.equal(result.queued[0].action.type, "open");
+  const queued = demoQueue.drain("u1");
+  assert.deepEqual(queued[0].action, { type: "open", file: "/models/gear.step" });
 });
 
 test("list_files, search_files and file_info read the backend catalog", async () => {
@@ -95,4 +115,85 @@ test("notifications produce no response", async () => {
     { runtime: fixtureRuntime(), user },
   );
   assert.equal(response, null);
+});
+
+test("upload_file stores base64 content and queues an open action", async () => {
+  const { createDemoQueue } = await import("./demoQueue.mjs");
+  const demoQueue = createDemoQueue();
+  const uploads = [];
+  const runtime = createMcpToolRuntime({
+    backend: {
+      readCatalog: () => ({ entries: [] }),
+      uploadLocalFile({ filename, body }) {
+        uploads.push({ filename, size: body.length });
+        return {
+          filename,
+          fileRef: `本地文件/${filename}`,
+          bytes: body.length,
+          entry: { file: `本地文件/${filename}`, name: filename, kind: "glb" }
+        };
+      }
+    },
+    demoQueue
+  });
+  const result = await call(runtime, "upload_file", {
+    filename: "demo.glb",
+    contentBase64: Buffer.from("glTF").toString("base64")
+  });
+  assert.equal(uploads[0].filename, "demo.glb");
+  assert.equal(uploads[0].size, 4);
+  assert.equal(result.fileRef, "本地文件/demo.glb");
+  assert.equal(result.opened, true);
+  const queued = demoQueue.drain("u1");
+  assert.deepEqual(queued[0].action, { type: "open", file: "本地文件/demo.glb" });
+});
+
+test("run_demo parses natural language and queues ordered actions", async () => {
+  const { createDemoQueue } = await import("./demoQueue.mjs");
+  const demoQueue = createDemoQueue();
+  const runtime = createMcpToolRuntime({
+    backend: { readCatalog: () => ({ entries: [] }) },
+    demoQueue,
+    parseDemoInstruction: (text) => ({
+      actions: text.includes("截图") ? [{ type: "fit" }, { type: "screenshot" }] : [],
+      reply: "",
+      source: "local"
+    })
+  });
+  const result = await call(runtime, "run_demo", { instruction: "适配视图然后截图" });
+  assert.equal(result.queued.length, 2);
+  assert.deepEqual(result.queued.map((item) => item.action.type), ["fit", "screenshot"]);
+  assert.equal(demoQueue.drain("u1").length, 2);
+});
+
+test("open_viewer returns an absolute passwordless link", async () => {
+  const runtime = createMcpToolRuntime({
+    backend: fixtureRuntime().backend,
+    serverInfo: () => ({})
+  });
+  const seen = [];
+  runtime.createViewerLogin = (userRecord, options) => {
+    seen.push({ userId: userRecord.id, ...options });
+    return { path: "/api/auth/mcp-login?token=t", expiresInSeconds: 120 };
+  };
+  const response = await handleMcpRequest(
+    { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "open_viewer", arguments: { file: "gear.step" } } },
+    { runtime, user, origin: "https://example.test" },
+  );
+  const result = JSON.parse(response.result.content[0].text);
+  assert.equal(result.url, "https://example.test/api/auth/mcp-login?token=t");
+  assert.equal(result.expiresInSeconds, 120);
+  assert.equal(seen[0].userId, "u1");
+  assert.equal(seen[0].file, "/models/gear.step");
+});
+
+test("demo_status returns the latest execution report", async () => {
+  const { createDemoQueue } = await import("./demoQueue.mjs");
+  const demoQueue = createDemoQueue();
+  demoQueue.report("u1", { commandId: "demo-1", ok: false, error: "boom" });
+  const runtime = createMcpToolRuntime({ backend: { readCatalog: () => ({ entries: [] }) }, demoQueue });
+  const result = await call(runtime, "demo_status", {});
+  assert.equal(result.report.commandId, "demo-1");
+  assert.equal(result.report.ok, false);
+  assert.equal(result.reports.length, 1);
 });

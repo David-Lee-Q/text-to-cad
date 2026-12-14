@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import CadWorkspace from "./components/CadWorkspace";
 import HelpPage from "./components/workbench/HelpPage";
 import McpSettingsPage from "./components/mcp/McpSettingsPage";
-import faviconUrl from "./assets/favicon.ico";
 import "./styles/globals.css";
 import { I18nProvider } from "./i18n";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
@@ -13,27 +12,11 @@ import { getCadManifestSnapshot, startCadManifestRefresh, subscribeCadManifest }
 const ROOT_ID = "root";
 const ROOT_CACHE_KEY = "__cadViewerRoot";
 
-function ensureFavicon() {
-  if (typeof document === "undefined") {
-    return;
-  }
-
-  let icon = document.querySelector('link[rel="icon"]');
-  if (!icon) {
-    icon = document.createElement("link");
-    icon.rel = "icon";
-    document.head.appendChild(icon);
-  }
-  icon.type = "image/x-icon";
-  icon.href = `${faviconUrl}?v=planetary-gear-workbench`;
-}
-
 function bootstrap() {
   const rootElement = document.getElementById(ROOT_ID);
   if (!rootElement) {
     throw new Error(`Missing #${ROOT_ID} mount point.`);
   }
-  ensureFavicon();
   document.title = "iCAD丨智能化、参数化 CAD 工作台";
   const cachedRoot = globalThis[ROOT_CACHE_KEY];
   const root = cachedRoot?.element === rootElement && cachedRoot?.root
